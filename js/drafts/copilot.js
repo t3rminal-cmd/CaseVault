@@ -212,6 +212,48 @@
     { id: 'order', label: 'Time Order', prompt: 'Put the events in time order.' },
     { id: 'grammar', label: 'Grammar Only', prompt: 'Fix spelling, grammar and punctuation only. Do not change the wording otherwise.' },
   ];
+  /* v1.193: the Narrative Helper: text pasted on the left (one or several pieces) polished on the
+   * right, as the prompt at the top asks. The modes are quick prompts; Affidavit cuts what doesn't
+   * bear on probable cause and keeps every fact that does. */
+  const POLISH_MODES = [
+    { id: 'polish', label: 'Polish', prompt: 'Polish it into a clear, professional narrative: first person, past tense, short factual sentences, in time order. Keep every fact.' },
+    { id: 'combine', label: 'Combine Into One', prompt: 'Combine the pieces into one narrative in time order. Where pieces repeat the same event, write it once with every detail from each. Keep every fact.' },
+    { id: 'affidavit', label: 'Affidavit: Cut the Fat, Keep the PC', affidavit: true, prompt: 'Rewrite it as the probable cause section of an affidavit: concise, cut the fat, keep every fact that establishes probable cause.' },
+    { id: 'notes', label: 'Write From Notes', prompt: 'Write the narrative from these notes: first person, past tense, in time order, with the date, time and place of each event. Use only the facts given.' },
+    { id: 'tighten', label: 'Tighten', prompt: 'Make it more concise without losing any fact.' },
+    { id: 'grammar', label: 'Grammar Only', prompt: 'Fix spelling, grammar and punctuation only. Do not change the wording otherwise.' },
+  ];
+  /** The pieces of the text on the left: separated by a line of --- (or ***, ===), else one piece. */
+  function polishPieces(text) {
+    const parts = String(text || '').split(/^\s*(?:-{3,}|\*{3,}|={3,})\s*$/m).map((x) => x.trim()).filter(Boolean);
+    return parts.length ? parts : [];
+  }
+  /** What probable cause needs in an affidavit, and what to cut (the Affidavit mode, and any affidavit kind). */
+  const PC_RULES = [
+    'AFFIDAVIT: write it as the probable cause section of an affidavit, first person ("your affiant" or "I"), past tense, numbered paragraphs in time order.',
+    'KEEP every fact that supports probable cause: who did what; when (date and time); where (addresses, apartment or unit, vehicle make, model, color and plate); how the affiant knows it (personal observation, surveillance, a controlled buy and how it was controlled: the buyer searched before and after, recorded funds, kept in sight, the drugs field-tested or sent to the lab); a source\'s reliability and how the information was corroborated; the link (nexus) between the crime, the evidence and the place, vehicle, person or device to be searched; and how recent it is.',
+    'CUT: repetition, filler words, opinions and conclusions without the facts behind them, and routine steps that do not bear on probable cause (radio traffic, who drove which car, meeting times of the team, administrative steps), and boilerplate.',
+    'NEVER drop a name, date, time, address, amount, weight, exhibit or inventory number, or a quote. When in doubt whether a fact bears on probable cause, keep it.',
+  ];
+  function polishMessages({ text = '', instruction = '', affidavit = false, material = '', behavior = '', kind = '' } = {}) {
+    const pieces = polishPieces(text);
+    const system = [
+      'You are an editor for law-enforcement reports and affidavits. The investigator pasted TEXT on the left of the screen; you write the polished version for the right, as the INSTRUCTION asks.',
+      '- Take facts only from TEXT and CASE MATERIAL. Never invent a fact. When a fact the instruction needs is not there, write [CONFIRM: what is needed].',
+      '- Keep every name, date, time, address, amount, weight, exhibit and inventory number and quote from TEXT unless the INSTRUCTION says to leave something out.',
+      pieces.length > 1 ? `- TEXT has ${pieces.length} pieces (PIECE 1, PIECE 2…), which may overlap. Make them one narrative in time order: an event told in more than one piece is written once, with every detail from each.` : '',
+      ...(affidavit ? PC_RULES.map((r) => `- ${r}`) : []),
+      kind ? `- It is for: ${kind}.` : '',
+      '- Answer with the polished text only: no introduction, no explanation, no notes, no quotation marks or code fences around it.',
+      behavior ? `\nHOUSE STYLE\n${behavior}` : '',
+    ].filter(Boolean).join('\n');
+    const body = pieces.length > 1 ? pieces.map((p, i) => `PIECE ${i + 1}\n${p}`).join('\n\n') : String(text).trim();
+    const user = `${material ? `CASE MATERIAL (facts you may use)\n${material}\n\n` : ''}INSTRUCTION\n${String(instruction).trim() || POLISH_MODES[0].prompt}\n\nTEXT\n${body}`;
+    return [{ role: 'system', content: system }, { role: 'user', content: user }];
+  }
+  /** v1.193: the key facts of the text on the left (names, dates, times, amounts, weights) the polished version left out. */
+  const droppedFacts = (source, polished) => newFacts(source, polished);
+
   /** The messages for an edit. text: the selection, or the whole narrative (whole: true); material: the case's facts as text. */
   function editMessages({ text = '', instruction = '', whole = false, material = '', behavior = '' } = {}) {
     const system = [
@@ -461,7 +503,7 @@
     return full;
   }
 
-  const api = { EVENTS_SCHEMA, eventsMessages, parseEvents, sameEvent, chatJSON, SECTION_PLANS, sectionPlan, factsOnly, fixFactsMessages, markUnsupported, EDIT_PROMPTS, editMessages, cleanEdit, datesIn, newFacts, contactLines, rephraseMessages, reviewMessages, DEA_STANDARD, KEEP_ALIVE: AI.KEEP_ALIVE, keepAlive, fastModel, numCtxForModel, isSmallModel, suggest, suggestPrompt, draftMessages, relevantPassages, streamChat, DRAFT_RULES };
+  const api = { POLISH_MODES, PC_RULES, polishPieces, polishMessages, droppedFacts, EVENTS_SCHEMA, eventsMessages, parseEvents, sameEvent, chatJSON, SECTION_PLANS, sectionPlan, factsOnly, fixFactsMessages, markUnsupported, EDIT_PROMPTS, editMessages, cleanEdit, datesIn, newFacts, contactLines, rephraseMessages, reviewMessages, DEA_STANDARD, KEEP_ALIVE: AI.KEEP_ALIVE, keepAlive, fastModel, numCtxForModel, isSmallModel, suggest, suggestPrompt, draftMessages, relevantPassages, streamChat, DRAFT_RULES };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else root.CVCopilot = api;
 })(this);

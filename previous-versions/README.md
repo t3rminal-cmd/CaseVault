@@ -4,6 +4,10 @@ What each earlier version of CaseVault added or changed, newest first. The main 
 
 The day-to-day "What's new" notes are in [WHATS-NEW.md](WHATS-NEW.md) (the latest few also in [docs/USING-CASEVAULT.md](../docs/USING-CASEVAULT.md)).
 
+## Features (v1.192)
+
+- **Fix (Firefox):** with Brightness set, suggestion lists and the calendar sit under their box, and Training's Group box no longer moves as you type
+
 ## Features (v1.191)
 
 - **Fix:** General Files' Age column is short (10mo, 2y), so the table fits at 1366 wide
