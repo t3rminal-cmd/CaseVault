@@ -15,9 +15,9 @@ An offline, browser-based case file manager that stores everything on your own e
 
 The app detects the browser and picks the mode by itself. The data format on the SSD is identical in both.
 
-## What's New in v1.193
+## What's New in v1.194
 
-- **Narrative Helper:** your text on the left, the polished version on the right, the prompt on top; Combine Into One for several pieces; Affidavit: Cut the Fat, Keep the PC; what it left out and added is listed
+- Narrative Helper: Polish keeps the length (paragraphs in time order, every fact); a too-short answer is written again in full; long text fits; Apt = Apartment in *Left out*.
 
 ## What CaseVault Does
 

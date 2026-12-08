@@ -161,7 +161,9 @@
       const affidavit = !!((mode && mode.affidavit) || (kind && kind.doc === 'affidavit' && /affidavit|probable cause|\bpc\b/i.test(instruction)));
       const bank = kind && root.CVLibrary ? CVLibrary.bankText(settings.languageBank, kind.key) : '';
       const glossary = root.CVTerms ? CVTerms.forText(src.value, facts) : '';
-      const material = [facts, bank ? `## Approved language (wording only, not facts)\n${bank}` : '', glossary].filter(Boolean).join('\n\n');
+      // v1.194: the case material only as far as it fits next to your text and a full-length answer.
+      const material = CVCopilot.fitMaterial([facts, bank ? `## Approved language (wording only, not facts)\n${bank}` : '', glossary].filter(Boolean).join('\n\n'), src.value);
+      const length = CVCopilot.polishLength(src.value, state.mode, instruction);
       const before = out.value;
       ctrl = new AbortController();
       const my = ctrl;
@@ -169,13 +171,24 @@
       status.replaceChildren(h('span', { class: 'spinner', 'aria-hidden': 'true' }), ' Writing…');
       const ch = Engine().choice(); const det = Engine().detected;
       const run = (messages, label, onText) => CVActivity.exclusive('draft', () => CVCopilot.streamChat({
-        fetchImpl: Engine().fetchImpl(), base: det.base, model: ch.model, signal: my.signal, numCtx: CVAI.numCtxFor(ch.profile), messages, onText,
+        fetchImpl: Engine().fetchImpl(), base: det.base, model: ch.model, signal: my.signal, numCtx: CVCopilot.polishCtx(messages, length.words, CVAI.numCtxFor(ch.profile)), messages, onText,
       }), { label, model: CVAI.modelName(ch.model) });
       let raw = '';
       try {
-        await run(CVCopilot.polishMessages({ text: src.value, instruction, affidavit, material, behavior: sb ? sb.prompt : '', kind: kind ? kind.label : '' }), 'Polishing…', (piece) => { raw += piece; out.value = raw; });
+        const messages = CVCopilot.polishMessages({ text: src.value, instruction, affidavit, material, behavior: sb ? sb.prompt : '', kind: kind ? kind.label : '', length });
+        await run(messages, 'Polishing…', (piece) => { raw += piece; out.value = raw; });
         if (my.signal.aborted) throw Object.assign(new Error('Stopped'), { name: 'AbortError' });
         let result = CVCopilot.cleanEdit(raw);
+        // v1.194: too short (facts summarized away)? Ask once more for all of it, and keep the longer one.
+        if (length.min && CVCopilot.wordCount(result) < length.min) {
+          status.replaceChildren(h('span', { class: 'spinner', 'aria-hidden': 'true' }), ` That came out short (${CVCopilot.wordCount(result)} of ${length.words} words): writing it in full…`);
+          let fuller = '';
+          await run(CVCopilot.fullerMessages(messages, result, length), 'Writing in full…', (piece) => { fuller += piece; out.value = fuller; });
+          if (my.signal.aborted) throw Object.assign(new Error('Stopped'), { name: 'AbortError' });
+          fuller = CVCopilot.cleanEdit(fuller);
+          if (CVCopilot.wordCount(fuller) > CVCopilot.wordCount(result)) result = fuller;
+          out.value = result;
+        }
         // v1.182: a second look at what it added that your text and the case don't have.
         const sources = [src.value, facts, instruction];
         const added = CVCopilot.newFacts(result, ...sources);

@@ -4,6 +4,10 @@ The day-to-day notes for each earlier version, newest first (moved here from [do
 
 Some notes describe things later versions changed or removed (the Quick Links bar, the sidebar's Closed and Archived area, "Vault" before it became Settings).
 
+## What's new in v1.191
+
+- **General Files fits on a 1366-wide screen again.** The Age column is short (10mo, 2y, 12d, in 38d), and the full wording is in its hover box ("11 months (335 days) since it was opened"). With the long wording, a case 10 months or more old made the table wider than the page
+
 ## What's new in v1.190
 
 - **Training: the Group box no longer changes size as you type.** The suggestion list under it keeps the height and side it opened with, so it doesn't shrink and jump with each letter. The same goes for every list of suggestions in CaseVault. The Certificate Details window also has a fixed size now

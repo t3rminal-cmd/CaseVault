@@ -19,7 +19,7 @@ const ok = (c, m) => console.log(c ? 'PASS' : 'FAIL', m);
     const sys = body.messages[0].content; const user = body.messages[body.messages.length - 1].content;
     let answer;
     if (/You check a law-enforcement report/.test(sys)) answer = user.split('\nTEXT\n').pop().replace(/Rick Poe/g, '[CONFIRM: who else was there]');
-    else if (/Fix spelling/.test(user)) answer = 'On March 14, 2026, at 1430 hours, I met CS-1.';
+    else if (/Fix spelling/.test(body.messages[1].content)) answer = 'On March 14, 2026, at 1430 hours, I met CS-1.';
     else answer = '1. On March 14, 2026, at 1430 hours, your affiant searched CS-1, found no contraband or money, and gave CS-1 $200 in recorded funds.\n2. At about 1445 hours, CS-1 went to 100 Example Street, Apartment 2, where John Roe sold CS-1 cocaine for the $200, in your affiant\'s sight. Rick Poe was present. The cocaine field-tested positive.';
     const lines = [JSON.stringify({ message: { content: answer.slice(0, 40) }, done: false }), JSON.stringify({ message: { content: answer.slice(40) }, done: false }), JSON.stringify({ done: true })];
     return route.fulfill({ status: 200, contentType: 'application/x-ndjson', body: `${lines.join('\n')}\n` });
