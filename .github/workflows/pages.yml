@@ -75,7 +75,7 @@ jobs:
     # v1.98: the whole app, driven in Chromium with made-up Doe/Roe/Poe cases (tests/e2e/), plus the
     # helper's drive-encryption check in PowerShell 7. Nothing here touches real case data.
     name: Browser tests
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04   # v1.193: ubuntu-latest became 26.04, which Playwright 1.56.1 cannot install Chromium on
     timeout-minutes: 45
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
