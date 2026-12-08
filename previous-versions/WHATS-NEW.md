@@ -4,6 +4,11 @@ The day-to-day notes for each earlier version, newest first (moved here from [do
 
 Some notes describe things later versions changed or removed (the Quick Links bar, the sidebar's Closed and Archived area, "Vault" before it became Settings).
 
+## What's new in v1.190
+
+- **Training: the Group box no longer changes size as you type.** The suggestion list under it keeps the height and side it opened with, so it doesn't shrink and jump with each letter. The same goes for every list of suggestions in CaseVault. The Certificate Details window also has a fixed size now
+- **The date button works in Certificate Details.** The calendar opened and closed again at once while the page behind the window was still scrolling to Training. Now a scroll elsewhere leaves it open, and a scroll that moves its box moves the calendar along. This applies to every date box in CaseVault
+
 ## What's new in v1.189
 
 - **Apartment is location code 090.** It was listed as 909, which is not a code. A Write Report saved with 909 shows 090 when you open it

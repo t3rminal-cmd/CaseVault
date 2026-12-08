@@ -217,6 +217,12 @@ It saves on its own as you type (and with the **Save** button) to `arrest.json` 
 
 The **Overview** screen (click **CaseVault** at the top left) shows counts by status, the next deadline for each active case, and recently updated cases.
 
+### What's new in v1.193
+
+- **The Narrative Helper, side by side.** Paste your narrative on the left, say what you want at the top, and **Polish**: the AI writes the polished version on the right. Paste bodies of sentences from several narratives (a line of `---` between them) and **Combine Into One** makes them one, in time order
+- **Affidavit: Cut the Fat, Keep the PC.** A one-click mode that keeps every fact that builds probable cause and cuts repetition, filler and routine steps. Choose the **Warrant or Subpoena** to see which of its usual parts the text covers
+- **Nothing important gets lost.** Under the polished text: any name, date, time, amount or weight from your text that it left out, and anything it added that you didn't give it ([CONFIRM: …]). **Use as Your Text** runs another pass, **Back** undoes one, and the word count shows how much shorter it is
+
 ### What's new in v1.192
 
 - **Firefox: Training's Group box no longer moves as you type.** With Brightness changed in Options (kept per browser, so Firefox had it and Edge didn't), every window is drawn through a brightness filter. Its suggestion lists and calendar were then placed from the window's corner instead of the screen's, so they landed off to the side and below. The window grew a scroll bar, and the box slid sideways with each letter. Now a list or calendar checks where it landed and moves itself under its box, in every window, at any brightness or zoom
@@ -224,11 +230,6 @@ The **Overview** screen (click **CaseVault** at the top left) shows counts by st
 ### What's new in v1.191
 
 - **General Files fits on a 1366-wide screen again.** The Age column is short (10mo, 2y, 12d, in 38d), and the full wording is in its hover box ("11 months (335 days) since it was opened"). With the long wording, a case 10 months or more old made the table wider than the page
-
-### What's new in v1.190
-
-- **Training: the Group box no longer changes size as you type.** The suggestion list under it keeps the height and side it opened with, so it doesn't shrink and jump with each letter. The same goes for every list of suggestions in CaseVault. The Certificate Details window also has a fixed size now
-- **The date button works in Certificate Details.** The calendar opened and closed again at once while the page behind the window was still scrolling to Training. Now a scroll elsewhere leaves it open, and a scroll that moves its box moves the calendar along. This applies to every date box in CaseVault
 
 ### Earlier versions
 
@@ -248,6 +249,24 @@ How a report comes together (v1.31), in tab order:
 The **Reports** tab starts with the **Field Notes** in their own section (v1.33): always there, at the top, with a preview of what you saved and **Open and Edit** (the **Notes** button at the bottom right of every screen edits the same notes). Under them, the case's reports (including Draft with AI's), each with its type and, in its own **AI** column (v1.34), a tag when Draft with AI wrote it. **New Report** at the top right asks for a title, a type and how to start (**Blank**, **Template** or **Draft with AI**; see *Drafts* below). Click a name to open it; **← All reports** goes back to the list. Old links to the Notes, Drafts or Report Fields pages open the same place.
 
 **Tab indents** in the field notes and in every report, like in Word: **Tab** puts in an indent (with several lines selected, it indents each one) and **Shift+Tab** takes one off. Indents show in the Formatted view and become tab stops in the Word export. When an AI suggestion is showing in a report, Tab accepts it instead. To leave the box with the keyboard, press **Esc**, then **Tab**.
+
+### Narrative Helper
+
+The **Narrative Helper** tile on the home page (or Ctrl+K, *Narrative Helper*) polishes a narrative without opening a case (v1.186, side by side since v1.193):
+
+- **What Should the AI Do?** at the top says what you want, in your own words, or with one click:
+  - **Polish**: clear, professional, first person, past tense, in time order
+  - **Combine Into One**: several pieces made one narrative in time order; an event told twice is written once, with every detail from each
+  - **Affidavit: Cut the Fat, Keep the PC**: the probable cause section of an affidavit. It keeps every fact that builds probable cause: who, what, when, where, how you know it (surveillance, how a controlled buy was controlled, field test or lab), a source's reliability and corroboration, the link to the place, vehicle, person or device, and how recent it is. It cuts repetition, filler, opinions without facts, and routine steps that don't bear on probable cause
+  - **Write From Notes**, **Tighten**, **Grammar Only**, and the prompts you keep with **Keep as a Button**
+- **Your Text** (left): paste a narrative, or bodies of sentences from several. Put a line with `---` between pieces.
+- **Polished** (right): click **Polish** (or Ctrl+Enter) and the AI writes its version here. You can change it there too. Under it:
+  - **Left out from your text**: any name, date, time, amount or weight in your text that the polished version doesn't have. Put back any that matter
+  - **To check**: what the AI wrote that your text and the case don't have, marked `[CONFIRM: …]`
+  - with **Warrant or Subpoena** chosen, which of its usual parts the text covers (affiant's training, probable cause, the place, the items, the link, how recent). It looks for the usual words only; whether probable cause is enough is yours and the prosecutor's call
+- **Use as Your Text** puts the result on the left for another pass; **Back** puts the version before it back; **Copy**; **Save to a Case** saves it in a case's Reports (as an affidavit when a search warrant is chosen).
+- **Facts From a Case** lets the AI use a case's facts too, and **Open a Report** brings one of its reports in on the left. **Writing Style** is the same as in Draft with AI.
+- Nothing is kept on this PC: the text stays in the window while CaseVault is open. Save it to a case or copy it before you close.
 
 ### Formatted or Markdown
 

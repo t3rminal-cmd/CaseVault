@@ -15,9 +15,9 @@ An offline, browser-based case file manager that stores everything on your own e
 
 The app detects the browser and picks the mode by itself. The data format on the SSD is identical in both.
 
-## What's New in v1.192
+## What's New in v1.193
 
-- **Fix (Firefox):** with Brightness set, suggestion lists and the calendar sit under their box, and Training's Group box no longer moves as you type
+- **Narrative Helper:** your text on the left, the polished version on the right, the prompt on top; Combine Into One for several pieces; Affidavit: Cut the Fat, Keep the PC; what it left out and added is listed
 
 ## What CaseVault Does
 
