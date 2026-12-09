@@ -4968,6 +4968,7 @@ table.files tbody tr:hover td:first-child .bi, table.files tbody tr:hover td:fir
 /* ============ v1.195: Sidebar Style (Options → Display) ============ */
 /* The small pictures on the choice buttons. */
 .opt-row.opt-choices.side-choices { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+.opt-side-note { margin-top: .5rem; }
 @media (max-width: 700px) { .opt-row.opt-choices.side-choices { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 .side-choice { display: inline-flex; align-items: center; gap: .45rem; }
 .side-prev { display: inline-grid; grid-template-rows: repeat(5, 4px); gap: 2px; width: 26px; padding: 2px; border: 1px solid var(--border); background: var(--surface); }

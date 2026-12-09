@@ -315,7 +315,7 @@
   /** v1.195: Sidebar Style: four ways to show which folder a case belongs to, each with a small picture. */
   function sideCard() {
     const { h } = ui;
-    const note = h('span', { class: 'muted small block opt-save-note' });
+    const note = h('span', { class: 'muted small block opt-side-note' });
     const mini = (k) => h('span', { class: `side-prev side-prev-${k}`, 'aria-hidden': 'true' },
       h('span', { class: 'sp-f' }), h('span', { class: 'sp-c' }), h('span', { class: 'sp-c' }), h('span', { class: 'sp-f sp-f2' }), h('span', { class: 'sp-c sp-c2' }));
     const btns = SIDE_CHOICES.map(([k, label, tip]) => h('button', { class: 'btn small opt-choice side-choice', type: 'button', role: 'radio', 'data-side': k, title: tip, onclick: () => pick(k) }, mini(k), h('span', {}, label)));
