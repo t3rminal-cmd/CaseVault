@@ -4,6 +4,13 @@ The day-to-day notes for each earlier version, newest first (moved here from [do
 
 Some notes describe things later versions changed or removed (the Quick Links bar, the sidebar's Closed and Archived area, "Vault" before it became Settings).
 
+## What's new in v1.194
+
+- **Narrative Helper keeps the length.** **Polish** now writes readable paragraphs in time order with every fact stated, about as long as your text, instead of a short summary. **Write From Notes** writes each note out as at least one full sentence.
+- **Too short? It writes it again in full.** When the AI's answer comes back much shorter than the mode allows, CaseVault asks it once more for all of it, and keeps the longer one. Tighten and a prompt that asks to shorten have no floor; the affidavit mode may cut up to half.
+- **Long text no longer gets cut off.** The AI's working space grows with your text (up to 16K), so a long narrative and its polished version both fit. The case facts are trimmed to fit, never your text.
+- **"Apt" and "Apartment" are the same.** *Left out from your text* no longer lists an address because the notes say Apt, St or Ave and the polished text spells it out.
+
 ## What's new in v1.193
 
 - **The Narrative Helper, side by side.** Paste your narrative on the left, say what you want at the top, and **Polish**: the AI writes the polished version on the right. Paste bodies of sentences from several narratives (a line of `---` between them) and **Combine Into One** makes them one, in time order

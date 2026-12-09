@@ -1,6 +1,7 @@
 /* CaseVault — the Narrative Helper (v1.186; side by side since v1.193): paste a narrative, or
  * pieces of several, on the left; the local AI writes the polished version on the right, as the
- * prompt at the top asks. A page of its own (#/narrative, the home page tile).
+ * prompt at the top asks. v1.197: in its own floating window (the home page tile, the menu, or
+ * #/narrative), so it keeps working while you use the rest of CaseVault.
  *   Prompt (top)   what the AI should do, with one-click modes: Polish, Combine Into One,
  *                  Affidavit: Cut the Fat, Keep the PC, Write From Notes, Tighten, Grammar Only, and
  *                  the prompts you kept as buttons
@@ -83,7 +84,8 @@
     const kindSel = h('select', { class: 'nh-kind', 'aria-label': 'Warrant or subpoena' },
       h('option', { value: '' }, 'None'), ...kinds.map((k) => h('option', { value: k.key, selected: k.key === state.kind }, k.label)));
     kindSel.addEventListener('change', () => { state.kind = kindSel.value; drawChecks(); });
-    const goBtn = h('button', { class: 'btn primary nh-go', type: 'button', icon: 'magic', title: 'The AI writes the polished version of your text on the right, as the prompt asks (Ctrl+Enter)', onclick: () => polish() }, 'Polish');
+    // v1.197: the button says Begin (Polish is one of the modes above).
+    const goBtn = h('button', { class: 'btn primary nh-go', type: 'button', icon: 'magic', title: 'Begin: the AI writes its version of your text on the right, as the prompt asks (Ctrl+Enter)', onclick: () => polish() }, 'Begin');
     const stopBtn = h('button', { class: 'btn nh-stop', type: 'button', hidden: true, onclick: () => { if (ctrl) ctrl.abort(); } }, 'Stop');
 
     /* ---------- your text (left) and the polished version (right) ---------- */
@@ -168,6 +170,7 @@
       ctrl = new AbortController();
       const my = ctrl;
       goBtn.disabled = true; stopBtn.hidden = false; out.readOnly = true;
+      busy(true);
       status.replaceChildren(h('span', { class: 'spinner', 'aria-hidden': 'true' }), ' Writing…');
       const ch = Engine().choice(); const det = Engine().detected;
       const run = (messages, label, onText) => CVActivity.exclusive('draft', () => CVCopilot.streamChat({
@@ -206,6 +209,7 @@
         if (my.signal.aborted || (err && err.name === 'AbortError')) { out.value = before; status.textContent = 'Stopped: the polished text is as it was.'; } else { out.value = before; status.textContent = `The AI could not finish: ${err.message}`; }
       } finally {
         ctrl = null; goBtn.disabled = false; stopBtn.hidden = true; out.readOnly = false;
+        busy(false, status.textContent);
         sync(); drawChecks();
       }
     }
@@ -288,7 +292,7 @@
 
     main.replaceChildren(h('div', { class: 'nh-page' },
       h('div', { class: 'nh-head' }, h('h1', { icon: 'journal-text' }, 'Narrative Helper')),
-      h('p', { class: 'muted small nh-intro' }, 'Paste your text on the left, say what you want at the top, and Polish: the AI writes its version on the right. It takes facts only from your text and the case you choose, and marks anything else [CONFIRM: …]. Nothing is kept on this PC: save it to a case or copy it before you close CaseVault.'),
+      h('p', { class: 'muted small nh-intro' }, 'Paste your text on the left, say what you want at the top, and click Begin: the AI writes its version on the right. It takes facts only from your text and the case you choose, and marks anything else [CONFIRM: …]. Nothing is kept on this PC: save it to a case or copy it before you close CaseVault.'),
       h('section', { class: 'nh-promptbar cv-boxed' },
         h('label', { class: 'field nh-prompt-field' }, h('span', {}, 'What Should the AI Do?'), prompt),
         chips,
@@ -315,6 +319,92 @@
           flags, checks))));
   }
 
+  /* ---------- v1.197: its own window, floating over CaseVault ----------
+   * Moved by its title bar, resized from the corner, made bigger or minimized to a small bar. It
+   * stays open (and the AI keeps writing) while you work on other pages; the bar shows when it is
+   * done. Close hides it: the text stays in memory until CaseVault is closed. */
+  let win = null;
+  const pos = { at: null, size: 'normal' };
+  let busyNow = false;
+  function busy(on, line = '') {
+    busyNow = on;
+    if (!win) return;
+    win.box.classList.toggle('nh-busy', on);
+    win.note.textContent = on ? 'Writing…' : (line && /^Done/.test(line) ? 'Done' : '');
+    win.note.hidden = !win.note.textContent;
+  }
+  function placeWin() {
+    const { box } = win;
+    if (pos.at && pos.size !== 'big') {
+      box.style.left = `${Math.round(Math.max(4, Math.min(pos.at.x, innerWidth - 160)))}px`;
+      box.style.top = `${Math.round(Math.max(4, Math.min(pos.at.y, innerHeight - 40)))}px`;
+      box.style.right = 'auto'; box.style.bottom = 'auto';
+    } else { box.style.left = ''; box.style.top = ''; box.style.right = ''; box.style.bottom = ''; }
+    box.classList.toggle('placed', !!pos.at); // moved: no longer centered
+  }
+  function sizeWin(size) {
+    pos.size = size;
+    win.box.classList.toggle('big', size === 'big');
+    win.box.classList.toggle('min', size === 'min');
+    const { h } = ui;
+    win.sizeBtn.replaceChildren(ui.icon(size === 'big' ? 'arrows-angle-contract' : 'arrows-angle-expand'), h('span', { class: 'sr-only' }, size === 'big' ? 'Smaller' : 'Bigger'));
+    win.sizeBtn.title = size === 'big' ? 'Smaller' : 'Bigger: fill the screen';
+    win.minBtn.title = size === 'min' ? 'Show the Narrative Helper again' : 'Minimize: keep it working, out of the way';
+    placeWin();
+  }
+  function buildWin() {
+    const { h } = ui;
+    const iconBtn = (name, label, onclick, cls = '') => h('button', { class: `icon-btn ${cls}`, type: 'button', title: label, onclick }, ui.icon(name), h('span', { class: 'sr-only' }, label));
+    const note = h('span', { class: 'nh-win-note small', hidden: true, 'aria-live': 'polite' });
+    const sizeBtn = iconBtn('arrows-angle-expand', 'Bigger: fill the screen', () => sizeWin(pos.size === 'big' ? 'normal' : 'big'), 'nh-win-size');
+    const minBtn = iconBtn('dash-lg', 'Minimize: keep it working, out of the way', () => sizeWin(pos.size === 'min' ? 'normal' : 'min'), 'nh-win-min');
+    const closeBtn = iconBtn('x-lg', 'Close. Your text is kept until CaseVault is closed.', () => closeWin(), 'nh-win-close');
+    const head = h('div', { class: 'chat-float-head nh-win-head', title: 'Drag to move' },
+      h('div', { class: 'chat-float-title' }, ui.icon('journal-text'), h('strong', {}, 'Narrative Helper')), note, h('div', { class: 'spacer' }), sizeBtn, minBtn, closeBtn);
+    const body = h('div', { class: 'chat-float-body nh-win-body' });
+    const box = h('section', { class: 'chat-float nh-float', id: 'nh-float', role: 'dialog', 'aria-label': 'Narrative Helper', hidden: true }, head, body);
+    document.body.append(box);
+    head.addEventListener('pointerdown', (e) => {
+      if (e.button !== 0 || e.target.closest('button') || pos.size === 'big') return;
+      const r = box.getBoundingClientRect();
+      const dx = e.clientX - r.left; const dy = e.clientY - r.top;
+      head.setPointerCapture(e.pointerId);
+      box.classList.add('moving');
+      const move = (ev) => { pos.at = { x: ev.clientX - dx, y: ev.clientY - dy }; placeWin(); };
+      const up = () => { head.removeEventListener('pointermove', move); head.removeEventListener('pointerup', up); box.classList.remove('moving'); };
+      head.addEventListener('pointermove', move);
+      head.addEventListener('pointerup', up);
+    });
+    // a click on a minimized bar opens it again
+    head.addEventListener('click', (e) => { if (pos.size === 'min' && !e.target.closest('button')) sizeWin('normal'); });
+    // the window you touch comes to the front of the other floating boxes
+    box.addEventListener('pointerdown', () => { document.querySelectorAll('.chat-float').forEach((x) => x.classList.toggle('float-front', x === box)); }, true);
+    win = { box, body, head, note, sizeBtn, minBtn };
+    busy(busyNow);
+  }
+  /** Open the window (drawn once; later opens show it as it was, still working if it was). */
+  async function openWin() {
+    if (!win) buildWin();
+    const first = !win.body.firstChild;
+    win.box.hidden = false;
+    document.body.classList.add('nh-open');
+    if (pos.size === 'min') sizeWin('normal');
+    if (first) await render(win.body);
+    const p = win.body.querySelector('.nh-src');
+    if (p && first) p.focus();
+  }
+  function closeWin() {
+    if (!win) return;
+    win.box.hidden = true;
+    document.body.classList.remove('nh-open');
+  }
+  /** The vault was closed or the SSD pulled: the window goes, with the text in it. */
+  function reset() {
+    Object.assign(state, { caseId: '', src: '', out: '', versions: [], opened: null });
+    if (win) { win.box.remove(); win = null; }
+    document.body.classList.remove('nh-open');
+  }
+
   function init(kit) { ui = kit; }
-  root.CVNarrativeHelper = { init, render, words, lengthLine, _state: state };
+  root.CVNarrativeHelper = { init, render, open: openWin, close: closeWin, reset, isOpen: () => !!(win && !win.box.hidden), words, lengthLine, _state: state };
 })(this);

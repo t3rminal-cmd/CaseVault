@@ -15,9 +15,9 @@ An offline, browser-based case file manager that stores everything on your own e
 
 The app detects the browser and picks the mode by itself. The data format on the SSD is identical in both.
 
-## What's New in v1.196
+## What's New in v1.197
 
-- The case list on the left is a Tree by default (Options → Display → Sidebar Style for Boxes and the others).
+- The Narrative Helper opens in its own window and keeps working while you use the rest of CaseVault; its button says Begin.
 
 ## What CaseVault Does
 
