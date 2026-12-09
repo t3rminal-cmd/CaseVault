@@ -217,6 +217,11 @@ It saves on its own as you type (and with the **Save** button) to `arrest.json` 
 
 The **Overview** screen (click **CaseVault** at the top left) shows counts by status, the next deadline for each active case, and recently updated cases.
 
+### What's new in v1.197
+
+- **The Narrative Helper has its own window.** It opens over CaseVault instead of taking over the page, so you can keep working on cases while the AI writes. Drag it by its title bar, resize it from the corner, make it fill the screen, or minimize it to a small bar that says **Writing…** and then **Done**. **Close** hides it; your text stays until CaseVault is closed or the SSD is removed.
+- **Begin instead of Polish.** The button that starts the AI now says **Begin** (Polish is still one of the modes above it).
+
 ### What's new in v1.196
 
 - **Tree is the case list's look.** The left list now shows folders like File Explorer: thin lines run from each folder to the Missions and cases in it, with no boxes, so it is clear which case belongs to which folder. The old look is still there: Options → Display → **Sidebar Style** → **Boxes** (or Color-Coded, or Labeled Sections).
@@ -227,13 +232,6 @@ The **Overview** screen (click **CaseVault** at the top left) shows counts by st
 - **Sidebar Style: pick how folders stand apart.** Options → Display → **Sidebar Style**: **Boxes** (as before), **Tree** (File Explorer lines from each folder to its cases, no boxes), **Color-Coded** (each Mission its own color, carried by its cases; General Files gray) or **Labeled Sections** (folders as solid header bars, each case tagged with its folder). Kept on this PC; the list changes at once.
 - **Files and folders move under the pointer.** Folders on the home page lift and tilt, cases in the left list slide a little, file rows light up with a stripe, and the quick-action icons wiggle. Off when Windows is set to reduce motion.
 - **Clean-up.** Unused code removed (an old label helper in the arrest report PDF, an unused clipboard helper, two unused updater helpers, styles for a logo no longer shown). A sweep of every file found no personal information: only made-up names, example addresses and 555 numbers.
-
-### What's new in v1.194
-
-- **Narrative Helper keeps the length.** **Polish** now writes readable paragraphs in time order with every fact stated, about as long as your text, instead of a short summary. **Write From Notes** writes each note out as at least one full sentence.
-- **Too short? It writes it again in full.** When the AI's answer comes back much shorter than the mode allows, CaseVault asks it once more for all of it, and keeps the longer one. Tighten and a prompt that asks to shorten have no floor; the affidavit mode may cut up to half.
-- **Long text no longer gets cut off.** The AI's working space grows with your text (up to 16K), so a long narrative and its polished version both fit. The case facts are trimmed to fit, never your text.
-- **"Apt" and "Apartment" are the same.** *Left out from your text* no longer lists an address because the notes say Apt, St or Ave and the polished text spells it out.
 
 ### Earlier versions
 
@@ -256,7 +254,7 @@ The **Reports** tab starts with the **Field Notes** in their own section (v1.33)
 
 ### Narrative Helper
 
-The **Narrative Helper** tile on the home page (or Ctrl+K, *Narrative Helper*) polishes a narrative without opening a case (v1.186, side by side since v1.193):
+The **Narrative Helper** tile on the home page (or Ctrl+K, *Narrative Helper*) polishes a narrative without opening a case (v1.186, side by side since v1.193). Since v1.197 it opens in **its own window** over CaseVault: drag it by its title bar, resize it from the corner, make it fill the screen, or minimize it to a small bar. It keeps working while you open cases and other pages; the bar says **Writing…**, then **Done**. **Close** hides it, and your text stays until CaseVault is closed or the SSD is removed:
 
 - **What Should the AI Do?** at the top says what you want, in your own words, or with one click:
   - **Polish**: readable paragraphs in time order, first person, past tense, every fact stated plainly. It keeps about the length of your text: it does not summarize
@@ -265,7 +263,7 @@ The **Narrative Helper** tile on the home page (or Ctrl+K, *Narrative Helper*) p
   - **Write From Notes**: raw notes written out as paragraphs in time order; every note becomes at least one full sentence, so it comes out longer than the notes
   - **Tighten**, **Grammar Only**, and the prompts you keep with **Keep as a Button**
 - **Your Text** (left): paste a narrative, or bodies of sentences from several. Put a line with `---` between pieces.
-- **Polished** (right): click **Polish** (or Ctrl+Enter) and the AI writes its version here. You can change it there too. If it comes back much shorter than the mode allows (facts summarized away), CaseVault asks the AI once more to write it in full and keeps the longer one (v1.194). Under it:
+- **Polished** (right): click **Begin** (or Ctrl+Enter) and the AI writes its version here. You can change it there too. If it comes back much shorter than the mode allows (facts summarized away), CaseVault asks the AI once more to write it in full and keeps the longer one (v1.194). Under it:
   - **Left out from your text**: any name, date, time, amount or weight in your text that the polished version doesn't have. Put back any that matter
   - **To check**: what the AI wrote that your text and the case don't have, marked `[CONFIRM: …]`
   - with **Warrant or Subpoena** chosen, which of its usual parts the text covers (affiant's training, probable cause, the place, the items, the link, how recent). It looks for the usual words only; whether probable cause is enough is yours and the prosecutor's call

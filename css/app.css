@@ -5036,3 +5036,21 @@ html[data-side="labels"] #case-list .op-cases .case-item:hover { background: var
 html[data-side="labels"] #case-list .op-cases .case-item.active { background: var(--accent-soft); box-shadow: inset 3px 0 0 var(--accent); }
 html[data-side="labels"] #case-list .op-cases .case-item.has-reminder { box-shadow: inset 3px 0 0 var(--danger); }
 html[data-side="labels"] #case-list .case-item[data-crumb]::before { content: attr(data-crumb); display: block; width: max-content; max-width: 100%; margin-bottom: .2rem; padding: 0 .35rem; font-size: var(--fs-tiny); font-weight: 700; letter-spacing: .02em; color: #fff; background: var(--grp, #4b5563); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+/* ============ v1.197: the Narrative Helper in its own floating window ============ */
+.chat-float.nh-float { z-index: 41; left: 50%; top: 4.5rem; right: auto; bottom: auto; transform: translateX(-50%); width: min(76rem, calc(calc(100vw / var(--z, 1)) - 2rem)); height: min(52rem, calc(calc(100vh / var(--z, 1)) - 6rem)); min-width: 30rem; min-height: 20rem; }
+.chat-float.nh-float.placed { transform: none; }
+.chat-float.nh-float.big { transform: translate(-50%, -50%); width: calc(calc(100vw / var(--z, 1)) - 2rem); height: calc(calc(100vh / var(--z, 1)) - 2rem); }
+.chat-float.nh-float.min { left: auto !important; top: auto !important; right: 1.2rem !important; bottom: 5.2rem !important; transform: none; width: 19rem; }
+.chat-float.float-front { z-index: 42; }
+.nh-win-body { overflow: auto; padding: .6rem .9rem .9rem; }
+.nh-win-body .nh-page { margin: 0; max-width: none; }
+.nh-win-body .nh-head { display: none; }
+.nh-win-body .nh-intro { margin-top: 0; }
+.nh-win-note { margin-left: .5rem; padding: .05rem .45rem; font-weight: 700; color: var(--ok); border: 1px solid currentColor; }
+.nh-float.nh-busy .nh-win-note { color: var(--accent); }
+.nh-float.nh-busy .nh-win-note::before { content: ""; display: inline-block; width: .5rem; height: .5rem; margin-right: .4rem; background: currentColor; animation: nh-pulse 1s ease-in-out infinite; vertical-align: 0; }
+@keyframes nh-pulse { 50% { opacity: .2; transform: scale(.7); } }
+.chat-float.nh-float.min { min-height: 0; height: auto !important; }
+.nh-float.min .chat-float-head { cursor: pointer; }
+@media (prefers-reduced-motion: reduce) { .nh-float.nh-busy .nh-win-note::before { animation: none; } }

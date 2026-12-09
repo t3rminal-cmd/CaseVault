@@ -11,7 +11,8 @@ test('one Summaries tile instead of Weekly Summary and Year Summary; a Narrative
   assert.match(tiles, /tile\('Summaries', 'bar-chart-line-fill', \(\) => summariesDialog\(\)/);
   assert.match(tiles, /tile\('Narrative Helper', 'journal-text'/);
   assert.doesNotMatch(tiles, /tile\('Weekly Summary'|tile\('Year Summary'/);
-  assert.match(app, /#\\\/narrative\\b\/\.test\(location\.hash\)\) return showNarrativeHelper\(\)/);
+  // v1.197: #/narrative opens the Narrative Helper's own window over the home page.
+  assert.match(app, /#\\\/narrative\\b\/\.test\(location\.hash\)\) \{ history\.replaceState\(null, '', '#\/'\); openNarrative\(\); return showDashboard\(\); \}/);
 });
 
 test('the Narrative Helper is cached for offline use and loads with the Reports code', () => {

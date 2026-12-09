@@ -720,6 +720,7 @@
     quickLinksPanel(false);
     CVChatUI.reset();
     CVNotesFloat.reset();
+    if (window.CVNarrativeHelper) CVNarrativeHelper.reset(); // v1.197: its window and the text in it
     if (window.CVLockerUI) CVLockerUI.lock();
     // v1.153: the SSD was pulled: nothing of a case stays on the screen (open popups, the page, the
     // messages), and with a PIN set the privacy screen locks at once (the PIN opens it again).
@@ -1385,7 +1386,8 @@
     const opm = location.hash.match(/^#\/operation\/([^/]+)/);
     if (opm) return showOperation(decodeURIComponent(opm[1]));
     if (/^#\/general\b/.test(location.hash)) return showGeneralFiles();
-    if (/^#\/narrative\b/.test(location.hash)) return showNarrativeHelper(); // v1.186
+    // v1.197: #/narrative (an old link) opens the Narrative Helper's window over the home page.
+    if (/^#\/narrative\b/.test(location.hash)) { history.replaceState(null, '', '#/'); openNarrative(); return showDashboard(); }
     // v1.146: a Case Group of independent cases.
     const grp = location.hash.match(/^#\/group\/([^/]+)/);
     if (grp) {
@@ -3000,7 +3002,7 @@
       tile('Calendar', 'calendar-event', () => openAgenda('calendar'), 'A month of deadlines, court dates and statutes of limitations across every open case'),
       // v1.186: the Weekly and Year Summaries are one tile that asks which; the Narrative Helper.
       tile('Summaries', 'bar-chart-line-fill', () => summariesDialog(), 'A week or a year across every case; prints as a PDF'),
-      tile('Narrative Helper', 'journal-text', () => { location.hash = '#/narrative'; }, 'Write, paste and polish a narrative with the AI, without opening a case'));
+      tile('Narrative Helper', 'journal-text', () => openNarrative(), 'Write, paste and polish a narrative with the AI in its own window, while you keep working'));
   }
 
   /* v1.137: the banner's picture is a vault door, for the name: a square door with hinges and bolts,
@@ -3746,12 +3748,11 @@
     });
   }
 
-  /* v1.186: the Narrative Helper page (#/narrative), loaded with the Reports tab's code. */
-  async function showNarrativeHelper() {
-    pageStart('Narrative Helper');
-    const main = $('#main');
-    main.replaceChildren(h('p', { class: 'muted' }, h('span', { class: 'spinner', 'aria-hidden': 'true' }), ' Opening…'));
-    try { await CVLazy.reports(); await CVNarrativeHelper.render(main); } catch (err) { if (FS.isDisconnectError(err)) onDriveLost(); else toast(`Could not open the Narrative Helper: ${err.message}`, 'error'); }
+  /* v1.186: the Narrative Helper, loaded with the Reports tab's code. v1.197: in its own floating
+   * window, so it keeps working while you use the rest of CaseVault. */
+  async function openNarrative() {
+    if (!state.connected) return;
+    try { await CVLazy.reports(); await CVNarrativeHelper.open(); } catch (err) { if (FS.isDisconnectError(err)) onDriveLost(); else toast(`Could not open the Narrative Helper: ${err.message}`, 'error'); }
   }
 
   async function openAgenda(which) {
@@ -4528,7 +4529,7 @@
       ['Search All Cases', 'search', () => CVVaultSearch.open(window.CaseVaultUI)], // v1.184
       ['Keyboard Shortcuts', 'lightning-charge', () => shortcutsDialog()],
       ['Year Summary', 'bar-chart-line-fill', () => yearSummary()], ['Summaries', 'bar-chart-line-fill', () => summariesDialog()], // v1.186
-      ['Narrative Helper', 'journal-text', () => { location.hash = '#/narrative'; }],
+      ['Narrative Helper', 'journal-text', () => openNarrative()],
       ['Check the Vault', 'shield-fill-check', () => vaultCheckDialog()], ['Calendar', 'calendar-event', () => openAgenda('calendar')], ['Weekly Summary', 'calendar-check', () => openAgenda('weekly')], // v1.156
       ['Training Record', 'file-earmark-pdf', () => trainingRecord()], ['Training', 'patch-check-fill', () => openTraining()],
     ];

@@ -48,10 +48,11 @@ const ok = (c, m) => console.log(c ? 'PASS' : 'FAIL', m);
   ok(true, 'Year opens the Year Summary');
   await p.keyboard.press('Escape'); await p.waitForTimeout(300);
 
-  // 2. The Narrative Helper tile opens its page (v1.193: its layout is tested in v1193.js).
+  // 2. The Narrative Helper tile opens it (v1.193: its layout is tested in v1193.js; v1.197: in its
+  // own window, over the page you were on).
   await p.click('.quick-actions .qa-tile:has-text("Narrative Helper")');
-  await p.waitForSelector('.nh-page', { timeout: 15000 });
-  ok(/#\/narrative/.test(await p.evaluate(() => location.hash)), 'its own page, #/narrative');
+  await p.waitForSelector('#nh-float:not([hidden]) .nh-page', { timeout: 15000 });
+  ok(!/#\/narrative/.test(await p.evaluate(() => location.hash)), 'in its own window, over the page you were on');
   console.log('errors', JSON.stringify(errs));
   await b.close();
 })();
