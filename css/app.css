@@ -3051,6 +3051,14 @@ section.foldable.folded > .fold-head { margin-bottom: 0; }
 .att-when { font-size: var(--fs-small); color: var(--muted); }
 .att-due { justify-self: end; font-size: var(--fs-small); font-weight: 700; padding: .25rem .5rem; border: 1px solid currentColor; color: var(--warn); white-space: nowrap; }
 .att-now .att-due, .att-overdue .att-due { color: var(--danger); }
+/* v1.195: deadlines within 30, 60 and 90 days: orange, amber, blue. */
+.attention-row.att-d30 { border-left-color: #e8590c; }
+.attention-row.att-d30 .att-due { color: #e8590c; }
+.attention-row.att-d60 { border-left-color: #d4a017; }
+.attention-row.att-d60 .att-due { color: #b8860b; }
+.attention-row.att-d90 { border-left-color: var(--accent); }
+.attention-row.att-d90 .att-due { color: var(--accent); }
+.att-what .bi { width: .95rem; height: .95rem; vertical-align: -2px; }
 @media (max-width: 1000px) { .attention-row { grid-template-columns: 1fr auto; } .att-what, .att-when { grid-column: 1 / -1; } }
 @media (max-width: 700px) { .attention-section .section-head > .muted { display: none; } }
 .lc-link-acts { grid-column: 1 / -1; display: grid; grid-template-columns: 1fr 1fr; gap: .4rem; }
@@ -4034,18 +4042,6 @@ table.op-cases-table td.op-closing { width: 9.5rem; min-width: 9.5rem; line-heig
 .tl-who { flex: none; display: flex; }
 .tl-who .tl-suspect { box-sizing: border-box; min-width: var(--tl-who-w, auto); max-width: 14rem; text-align: center; padding: .2rem .6rem; overflow-wrap: anywhere; }
 @media (max-width: 640px) { .tl-who .tl-suspect { max-width: 8rem; } }
-/* v1.138: the top-left logo is the banner's vault door: navy with gold bolts; the handle turns a
-   quarter when the pointer is over CaseVault. */
-.brand-vault { flex: none; width: 30px; height: 30px; color: var(--accent); fill: none; stroke: currentColor; stroke-width: 6; }
-.brand-vault .hv-frame { fill: var(--accent-soft); stroke-width: 5; }
-.brand-vault .hv-door { fill: var(--surface); }
-.brand-vault .hv-ring { stroke-width: 3; stroke-dasharray: 6 8; }
-.brand-vault .hv-hinge { fill: currentColor; stroke: none; }
-.brand-vault .hv-bolt { fill: var(--warn); stroke: none; }
-.brand-vault .hv-hub { fill: currentColor; }
-.brand-vault .hv-wheel { stroke-width: 8; stroke-linecap: square; transform-origin: 60px 60px; transition: transform .6s ease-in-out; }
-.brand:hover .brand-vault .hv-wheel, .brand:focus-visible .brand-vault .hv-wheel { transform: rotate(90deg); }
-@media (prefers-reduced-motion: reduce) { .brand-vault .hv-wheel { transition: none; } }
 /* v1.139: Training shows each certificate as a card of the same size: a picture of its first page
    (any shape fits inside the same frame, centred), then its name, then size, date and Delete. */
 .cert-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(13.5rem, 1fr)); gap: .9rem; padding: .25rem 0 .75rem; }
@@ -4775,7 +4771,6 @@ body:not(.sidebar-collapsed) .sidebar-head > * { flex-shrink: 0; }
 .ss-row { cursor: pointer; }
 .ss-row:hover td, .ss-row:focus-visible td { background: var(--accent-soft); }
 .ss-row:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
-.ss-num { display: inline-block; margin-right: .5rem; }
 @media (max-width: 760px) { .person-event-list li { grid-template-columns: 1fr 1fr; } }
 
 /* v1.175: Contacts: the Rolodex card button beside each person (and the remove button after it). */
@@ -4951,3 +4946,95 @@ body:not(.sidebar-collapsed) .sidebar-head > * { flex-shrink: 0; }
 .nh-el.found { color: var(--ok); border-color: currentColor; }
 .nh-el.missing { color: var(--danger, #b42318); border-color: currentColor; }
 @media (max-width: 900px) { .nh-cols { grid-template-columns: 1fr; } .nh-src, .nh-out { min-height: 16rem; } }
+
+/* ============ v1.195: hover animations on files and folders ============ */
+.op-folder-tile, .case-item, table.files tbody tr, .lib-file, .qa-tile { transition: transform .18s ease, box-shadow .18s ease, background-color .15s, border-color .15s; }
+.op-folder-art { transition: transform .22s cubic-bezier(.34, 1.56, .64, 1); transform-origin: 50% 90%; }
+.op-folder-tile:hover { transform: translateY(-3px); box-shadow: 0 6px 16px rgba(15, 23, 42, .14); }
+.op-folder-tile:hover .op-folder-art { transform: translateY(-2px) scale(1.08) rotate(-3deg); }
+.op-folder-tile:active { transform: translateY(-1px); }
+#case-list .case-item:hover { transform: translateX(3px); }
+table.files tbody tr:hover { background: var(--accent-soft); box-shadow: inset 3px 0 0 var(--accent); }
+table.files tbody tr:hover td:first-child .bi, table.files tbody tr:hover td:first-child svg { transform: scale(1.15); transition: transform .18s ease; }
+.qa-tile:hover { transform: translateY(-2px); }
+.qa-tile:hover .qa-icon .bi { animation: cv-wiggle .4s ease; }
+@keyframes cv-wiggle { 0%, 100% { transform: rotate(0); } 30% { transform: rotate(-8deg) scale(1.1); } 60% { transform: rotate(6deg) scale(1.1); } }
+@media (prefers-reduced-motion: reduce) {
+  .op-folder-tile, .case-item, table.files tbody tr, .qa-tile, .op-folder-art { transition: none; }
+  .op-folder-tile:hover, .op-folder-tile:hover .op-folder-art, #case-list .case-item:hover, .qa-tile:hover { transform: none; }
+  .qa-tile:hover .qa-icon .bi { animation: none; }
+}
+
+/* ============ v1.195: Sidebar Style (Options → Display) ============ */
+/* The small pictures on the choice buttons. */
+.opt-row.opt-choices.side-choices { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+.opt-side-note { margin-top: .5rem; }
+@media (max-width: 700px) { .opt-row.opt-choices.side-choices { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+.side-choice { display: inline-flex; align-items: center; gap: .45rem; }
+.side-prev { display: inline-grid; grid-template-rows: repeat(5, 4px); gap: 2px; width: 26px; padding: 2px; border: 1px solid var(--border); background: var(--surface); }
+.side-prev > span { display: block; background: var(--muted); opacity: .55; }
+.side-prev .sp-f { width: 100%; background: var(--text); opacity: .8; }
+.side-prev .sp-c { margin-left: 6px; }
+.side-prev-boxes > span { outline: 1px solid var(--muted); opacity: .4; background: transparent; }
+.side-prev-boxes .sp-f { background: var(--muted); }
+.side-prev-tree .sp-c { margin-left: 5px; border-left: 2px solid var(--muted); background: linear-gradient(var(--muted), var(--muted)) 0 50% / 4px 1px no-repeat, transparent; opacity: .8; }
+.side-prev-color .sp-f { background: #2f6fdf; opacity: 1; }
+.side-prev-color .sp-c { background: color-mix(in srgb, #2f6fdf 35%, transparent); box-shadow: inset 2px 0 0 #2f6fdf; opacity: 1; }
+.side-prev-color .sp-f2 { background: #0f9d76; }
+.side-prev-color .sp-c2 { background: color-mix(in srgb, #0f9d76 35%, transparent); box-shadow: inset 2px 0 0 #0f9d76; }
+.side-prev-labels .sp-f { background: #1e3a5f; opacity: 1; }
+.side-prev-labels .sp-c { margin-left: 0; background: linear-gradient(90deg, var(--accent) 0 30%, transparent 30%); opacity: .8; border-bottom: 1px solid var(--border); }
+
+/* --- Tree: no boxes; thin lines from each folder to what is in it. --- */
+html[data-side="tree"] #case-list .op-group,
+html[data-side="tree"] #case-list .op-group.mission-group,
+html[data-side="tree"] #case-list .mission-children .op-group { border: 0 !important; background: transparent !important; box-shadow: none !important; }
+html[data-side="tree"] #case-list .mission-children { border-top: 0; padding: 0 0 .2rem 0; gap: 0; }
+html[data-side="tree"] #case-list .op-cases { padding: 0 0 .15rem 0; }
+html[data-side="tree"] #case-list .op-cases::before { display: none; }
+html[data-side="tree"] #case-list .mission-children, html[data-side="tree"] #case-list .op-cases { margin-left: 1.05rem; }
+html[data-side="tree"] #case-list .mission-children > li, html[data-side="tree"] #case-list .op-cases > li { position: relative; padding-left: .95rem; margin-top: 0; }
+html[data-side="tree"] #case-list .mission-children > li::before, html[data-side="tree"] #case-list .op-cases > li::before { content: ""; position: absolute; left: 0; top: 0; height: 1.15rem; width: .75rem; border-left: 1px solid var(--muted); border-bottom: 1px solid var(--muted); opacity: .55; }
+html[data-side="tree"] #case-list .mission-children > li:not(:last-child)::after, html[data-side="tree"] #case-list .op-cases > li:not(:last-child)::after { content: ""; position: absolute; left: 0; top: 1.15rem; bottom: 0; border-left: 1px solid var(--muted); opacity: .55; }
+html[data-side="tree"] #case-list .op-head { padding-top: .3rem; padding-bottom: .3rem; background: transparent; }
+html[data-side="tree"] #case-list .op-head:hover { background: var(--surface-2); }
+html[data-side="tree"] #case-list > li > details > .op-head .op-name { font-weight: 800; }
+html[data-side="tree"] #case-list .op-cases .case-item { margin-left: 0; border: 0; background: transparent; padding: .3rem .45rem; box-shadow: none; }
+html[data-side="tree"] #case-list .op-cases .case-item:hover { background: var(--surface-2); }
+html[data-side="tree"] #case-list .op-cases .case-item.active { background: var(--accent-soft); box-shadow: inset 3px 0 0 var(--accent); }
+html[data-side="tree"] #case-list .op-cases .case-item.has-reminder { box-shadow: inset 3px 0 0 var(--danger); }
+html[data-side="tree"] #case-list > li + li { margin-top: .5rem; }
+
+/* --- Color-Coded: each Mission its own color; its cases carry it. General Files is gray. --- */
+html[data-side="color"] #case-list .op-group { --g: var(--grp, #6b7280); }
+html[data-side="color"] #case-list .op-group.mission-group { --g: var(--accent); }
+html[data-side="color"] #case-list .op-group.closed-group, html[data-side="color"] #case-list .op-group.closed-ops-group { --g: #6b7280; }
+html[data-side="color"] #case-list .mission-children .op-group, html[data-side="color"] #case-list .op-group.general-group { border: 1px solid color-mix(in srgb, var(--g) 35%, var(--border)); border-left: 5px solid var(--g); background: color-mix(in srgb, var(--g) 5%, var(--surface)); }
+html[data-side="color"] #case-list .mission-children .op-group > .op-head, html[data-side="color"] #case-list .op-group.general-group > .op-head { background: color-mix(in srgb, var(--g) 15%, var(--surface)); }
+html[data-side="color"] #case-list .op-group > .op-head .op-num, html[data-side="color"] #case-list .op-group > .op-head .ind-name { color: var(--g); }
+html[data-side="color"] #case-list .op-group > .op-head > .op-folder, html[data-side="color"] #case-list .op-group > .op-head > .op-folder svg { color: var(--g); }
+html[data-side="color"] #case-list .op-group > .op-head > .op-folder { background: color-mix(in srgb, var(--g) 18%, var(--surface)); }
+html[data-side="color"] #case-list .op-cases::before { background: color-mix(in srgb, var(--g) 45%, transparent); }
+html[data-side="color"] #case-list .op-cases .case-item { border: 1px solid color-mix(in srgb, var(--g) 22%, var(--border)); border-left: 4px solid var(--g); background: var(--surface); }
+html[data-side="color"] #case-list .op-cases .case-item.active { background: color-mix(in srgb, var(--g) 14%, var(--surface)); border-color: var(--g); }
+html[data-side="color"] #case-list .op-cases .case-item.has-reminder { border-left-color: var(--danger); }
+
+/* --- Labeled Sections: folders as solid bars; each case tagged with its folder. --- */
+html[data-side="labels"] #case-list > li > .op-group { border: 0; background: transparent; box-shadow: none; }
+html[data-side="labels"] #case-list > li > .op-group > .op-head { background: #1e3a5f; color: #fff; }
+html[data-side="labels"] #case-list > li > .op-group.general-group > .op-head { background: #4b5563; }
+html[data-side="labels"] #case-list > li > .op-group.closed-group > .op-head { background: #6b7280; }
+html[data-side="labels"] #case-list > li > .op-group > .op-head .op-name, html[data-side="labels"] #case-list > li > .op-group > .op-head .op-meta, html[data-side="labels"] #case-list > li > .op-group > .op-head .op-chev, html[data-side="labels"] #case-list > li > .op-group > .op-head .ind-name { color: #fff; }
+html[data-side="labels"] #case-list > li > .op-group > .op-head .op-count { background: rgba(255, 255, 255, .18); color: #fff; }
+html[data-side="labels"] #case-list > li > .op-group > .op-head > .op-folder { background: rgba(255, 255, 255, .16); }
+html[data-side="labels"] #case-list > li > .op-group > .op-head:hover { filter: brightness(1.12); }
+html[data-side="labels"] #case-list .mission-children { border-top: 0; padding: .3rem 0 .2rem; }
+html[data-side="labels"] #case-list .mission-children .op-group { border: 0; border-left: 4px solid var(--grp, var(--accent)); background: transparent; }
+html[data-side="labels"] #case-list .mission-children .op-group > .op-head { background: color-mix(in srgb, var(--grp, var(--accent)) 14%, var(--surface)); }
+html[data-side="labels"] #case-list .op-cases { padding: 0; }
+html[data-side="labels"] #case-list .op-cases::before { display: none; }
+html[data-side="labels"] #case-list .op-cases .case-item { margin-left: 0; border: 0; border-bottom: 1px solid var(--border); background: transparent; padding: .4rem .55rem; box-shadow: none; }
+html[data-side="labels"] #case-list .op-cases .case-item:hover { background: var(--surface-2); }
+html[data-side="labels"] #case-list .op-cases .case-item.active { background: var(--accent-soft); box-shadow: inset 3px 0 0 var(--accent); }
+html[data-side="labels"] #case-list .op-cases .case-item.has-reminder { box-shadow: inset 3px 0 0 var(--danger); }
+html[data-side="labels"] #case-list .case-item[data-crumb]::before { content: attr(data-crumb); display: block; width: max-content; max-width: 100%; margin-bottom: .2rem; padding: 0 .35rem; font-size: var(--fs-tiny); font-weight: 700; letter-spacing: .02em; color: #fff; background: var(--grp, #4b5563); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }

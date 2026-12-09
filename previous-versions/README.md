@@ -4,6 +4,10 @@ What each earlier version of CaseVault added or changed, newest first. The main 
 
 The day-to-day "What's new" notes are in [WHATS-NEW.md](WHATS-NEW.md) (the latest few also in [docs/USING-CASEVAULT.md](../docs/USING-CASEVAULT.md)).
 
+## Features (v1.194)
+
+- Narrative Helper: Polish keeps the length (paragraphs in time order, every fact); a too-short answer is written again in full; long text fits; Apt = Apartment in *Left out*.
+
 ## Features (v1.193)
 
 - **Narrative Helper:** your text on the left, the polished version on the right, the prompt on top; Combine Into One for several pieces; Affidavit: Cut the Fat, Keep the PC; what it left out and added is listed

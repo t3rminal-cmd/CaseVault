@@ -961,7 +961,7 @@
         // v1.83: GENERAL FILES has a + for a new case, like MISSION FILES has one for a new Mission.
         // v1.165: no + here; New Case is on the home page, in the menu and on N.
         h('span', { class: 'op-chev', 'aria-hidden': 'true' }, I('chevron-down'))),
-      h('ul', { class: 'op-cases' }, cases.length ? (op ? cases.map((c) => caseItem(c, true, { dim: !group.closed && c.status === 'Closed' })) : independentItems(cases)) : [h('li', { class: 'empty muted small' }, op ? 'No cases in this Mission yet.' : 'No cases in General Files.')]));
+      h('ul', { class: 'op-cases' }, cases.length ? crumbed(op ? cases.map((c) => caseItem(c, true, { dim: !group.closed && c.status === 'Closed' })) : independentItems(cases), op ? `${op.number || 'Mission'}${op.name ? ` · ${op.name}` : ''}` : 'General Files') : [h('li', { class: 'empty muted small' }, op ? 'No cases in this Mission yet.' : 'No cases in General Files.')]));
     // A click on the folder's name opens the Operation (or General Files); the arrow folds it.
     // v1.169: the name also unfolds the folder, remembered before the page opens: the page draws
     // the list again, which used to fold it back or leave it as it was (it seemed not to open).
@@ -977,7 +977,30 @@
       if (det.open === folderOpen(group)) return;
       sideFold.set(key, det.open);
     });
-    return h('li', { class: 'op-item' }, det);
+    // v1.195: each Mission its own color (Sidebar Style: Color-Coded), the same on every redraw.
+    // (set through the style object: the page's CSP allows no style attribute)
+    const item = h('li', { class: 'op-item' }, det);
+    if (op) item.style.setProperty('--grp', groupColor(op.id));
+    return item;
+  }
+  /* v1.195: the Sidebar Style picks how the list shows which folder a case is in: a Mission's color,
+   * and the folder's name on each case (shown as a small tag in Labeled Sections). */
+  const GROUP_COLORS = ['#2f6fdf', '#0f9d76', '#c2410c', '#7c3aed', '#be185d', '#0e7490', '#a16207', '#4d7c0f'];
+  /** A Mission's color: by its place among the Missions (by number), so each one differs from its neighbours. */
+  function groupColor(id) {
+    const ops = [...Vault.listOperations()].sort((a, b) => byFileNumber(a.number, b.number) || String(a.name || '').localeCompare(String(b.name || '')));
+    const i = Math.max(0, ops.findIndex((o) => o.id === id));
+    return GROUP_COLORS[i % GROUP_COLORS.length];
+  }
+  function crumbed(items, label) {
+    for (const li of items) {
+      const a = li.querySelector(':scope > .case-item');
+      if (a) a.dataset.crumb = label;
+      // a Case Group inside General Files: its cases are tagged with the group's name too
+      const sg = li.querySelector(':scope > .suspect-group > .sg-head');
+      if (sg) for (const inner of li.querySelectorAll('.sg-cases > li > .case-item')) inner.dataset.crumb = `${label} › ${sg.dataset.name}`;
+    }
+    return items;
   }
   /** v1.148: the hover box of a red folder's count: each due case, what is due and when. */
   const alertList = (list) => list.map((c) => { const d = caseDue(c); return `${c.number || 'No case number'}: ${d.title || 'Deadline'}, ${fmtDate(d.date)} (${d.text})`; }).join('\n');
@@ -992,7 +1015,7 @@
       const key = `sg:${g}`;
       const open = sideFold.has(key) ? sideFold.get(key) : !!$('#case-search').value.trim() || list.some((c) => c.id === state.caseId) || location.hash === `#/group/${CVRoute.enc(g)}`;
       const det = h('details', { class: 'suspect-group', open },
-        h('summary', { class: `sg-head${location.hash === `#/group/${CVRoute.enc(g)}` ? ' active' : ''}`, title: `${g}: a Case Group of ${plural(list.length, 'case')}, kept together (not an Operation). Click to open it; the arrow folds it.` },
+        h('summary', { class: `sg-head${location.hash === `#/group/${CVRoute.enc(g)}` ? ' active' : ''}`, 'data-name': g, title: `${g}: a Case Group of ${plural(list.length, 'case')}, kept together (not an Operation). Click to open it; the arrow folds it.` },
           nameGrid(g, g, 'sg-name', { commaOnly: true }), h('span', { class: 'sg-icon' }, I('person-badge')),
           list.some((c) => caseDue(c)) ? h('span', { class: 'alert-count', title: alertList(list.filter((c) => caseDue(c))) }, String(list.filter((c) => caseDue(c)).length)) : null,
           h('span', { class: 'sg-count' }, String(list.length)), h('span', { class: 'op-chev', 'aria-hidden': 'true' }, I('chevron-down'))),
@@ -1265,7 +1288,12 @@
       for (const a of document.querySelectorAll('#case-list a.case-item')) {
         if (a.getAttribute('href') !== `#/case/${CVRoute.enc(c.id)}`) continue;
         const li = a.closest('li');
-        if (li && li._cvArgs) li.replaceWith(caseItem(c, ...li._cvArgs));
+        if (li && li._cvArgs) {
+          const fresh = caseItem(c, ...li._cvArgs);
+          const crumb = a.dataset.crumb; const fa = fresh.querySelector(':scope > .case-item');
+          if (crumb && fa) fa.dataset.crumb = crumb; // v1.195: keep the folder tag
+          li.replaceWith(fresh);
+        }
       }
     }
     sizeNameColumns($('#case-list')); // v1.158: a longer name widens the columns for all
@@ -1330,6 +1358,7 @@
   // A folder opened shows headings that weren't measured (hidden); the list's width can change too.
   $('#case-list').addEventListener('toggle', () => alignFolderHeads($('#case-list')), true);
   if (typeof ResizeObserver === 'function') new ResizeObserver(debounce(() => alignFolderHeads($('#case-list')), 80)).observe($('#case-list'));
+  window.addEventListener('cv-side-style', () => requestAnimationFrame(() => { sizeNameColumns($('#case-list')); alignFolderHeads($('#case-list')); })); // v1.195
   /** v1.169: a click on the arrow, or anywhere right of it to the heading's edge, folds the folder
    * (the arrow alone was a 12-pixel target; a click just beside it opened the page instead). */
   const onArrow = (e, sm) => { const ch = sm.querySelector(':scope > .op-chev'); return !!(e.target.closest('.op-chev') || (ch && e.clientX >= ch.getBoundingClientRect().left - 4)); };
@@ -2991,9 +3020,11 @@
   }
 
 
-  /** v1.61: Needs Attention: deadlines overdue or due within a week, soonest first. */
+  /** v1.195: how far off a deadline is, for Needs Attention: 'week' (overdue to 7 days), then 30, 60, 90 days; '' beyond. */
+  const dueTier = (n) => (n <= 7 ? 'week' : n <= 30 ? '30' : n <= 60 ? '60' : n <= 90 ? '90' : '');
+  /** v1.61: Needs Attention: deadlines overdue or due within a week, soonest first (v1.195: and within 30, 60 and 90 days). */
   function needsAttention(deadlines, cases = []) {
-    const due = deadlines.filter((c) => daysUntil(c.nextDeadline.date) <= 7);
+    const due = deadlines.filter((c) => dueTier(daysUntil(c.nextDeadline.date)));
     // v1.67: narcotic charges: 3 years from the Date of Occurrence (v1.134: 18 months when every one
     // is a misdemeanor); a warning 5 days before.
     const sols = cases.filter((c) => solState(c)).sort((a, b) => a.sol.expires.localeCompare(b.sol.expires));
@@ -3031,7 +3062,7 @@
     // v1.74: Needs Attention folds into one slim bar (with a short summary); remembered.
     const overdueN = solRows.length + due.filter((c) => daysUntil(c.nextDeadline.date) < 0).length;
     const total = solRows.length + soonRows.length + due.length;
-    const summary = h('span', { class: `att-summary${overdueN ? ' has-overdue' : ''}` }, total ? `${total} item${total === 1 ? '' : 's'}${overdueN ? ` · ${overdueN} overdue` : ''}` : 'Nothing due in the next 7 days');
+    const summary = h('span', { class: `att-summary${overdueN ? ' has-overdue' : ''}` }, total ? `${total} item${total === 1 ? '' : 's'}${overdueN ? ` · ${overdueN} overdue` : ''}` : 'Nothing due in the next 90 days');
     let folded = false;
     try { folded = localStorage.getItem('cv-att-folded') === '1'; } catch { /* private window */ }
     const foldBtn = h('button', { type: 'button', class: 'icon-btn att-fold', 'aria-expanded': String(!folded), title: folded ? 'Show Needs Attention' : 'Fold Needs Attention into a bar' }, I('chevron-down'), h('span', { class: 'sr-only' }, 'Fold or show'));
@@ -3044,7 +3075,7 @@
       return sec;
     };
     const empty = !due.length && !solRows.length && !soonRows.length;
-    const none = h('p', { class: 'muted attention-none', hidden: !empty }, 'Nothing due in the next 7 days.');
+    const none = h('p', { class: 'muted attention-none', hidden: !empty }, 'Nothing due in the next 90 days.');
     // v1.140: certificates in Training to renew (expired, or within 90 / 30 days), read from the SSD
     // after the page is drawn.
     const certRows = (list) => Vault.trainingRows().then((rows) => {
@@ -3062,20 +3093,24 @@
       const t = list.querySelectorAll('.attention-row').length; const o = list.querySelectorAll('.att-overdue').length;
       summary.textContent = `${t} item${t === 1 ? '' : 's'}${o ? ` · ${o} overdue` : ''}`; summary.classList.toggle('has-overdue', !!o);
     }).catch(() => {});
-    const dueRows = due.slice(0, 8).map((c) => {
+    // v1.195: the week's deadlines as before; then within 30, 60 and 90 days (orange, amber, blue).
+    const MAX_DUE = 12;
+    const dueRows = due.slice(0, MAX_DUE).map((c) => {
         const d = c.nextDeadline;
         const n = daysUntil(d.date);
+        const tier = dueTier(n);
         const lab = dueLabel(d.date);
-        return h('a', { role: 'listitem', class: `attention-row ${n < 0 ? 'att-overdue' : n <= 1 ? 'att-now' : 'att-soon'}`, href: caseLink(c, 'timeline'), title: 'Open the Timeline of this case' },
+        const cls = tier !== 'week' ? `att-d${tier}` : n < 0 ? 'att-overdue' : n <= 1 ? 'att-now' : 'att-soon';
+        return h('a', { role: 'listitem', class: `attention-row ${cls}`, href: caseLink(c, 'timeline'), title: 'Open the Timeline of this case' },
           h('span', { class: 'att-case' }, h('strong', {}, c.number || 'No case number'), h('span', { class: 'muted small' }, subj(c))),
-          h('span', { class: 'att-what' }, d.title || 'Deadline'),
+          h('span', { class: 'att-what' }, tier === 'week' ? null : I('calendar-event'), tier === 'week' ? '' : ' ', d.title || 'Deadline', tier === 'week' ? '' : h('span', { class: 'muted small' }, ` · in ${n} days`)),
           h('span', { class: 'att-when' }, fmtDate(d.date), d.time ? ` ${d.time}` : ''),
-          h('span', { class: 'att-due' }, lab.text.replace(/\b\w/g, (ch) => ch.toUpperCase())));
+          h('span', { class: 'att-due' }, tier === 'week' ? lab.text.replace(/\b\w/g, (ch) => ch.toUpperCase()) : `Within ${tier} Days`));
     });
     const attList = h('div', { class: 'attention-list', role: 'list', hidden: empty }, ...solRows, ...soonRows, ...dueRows);
     certRows(attList);
     return wrap(attList, none,
-      due.length > 8 ? h('p', { class: 'muted small' }, `And ${due.length - 8} more. Each case shows a red border in the case list.`) : null);
+      due.length > MAX_DUE ? h('p', { class: 'muted small' }, `And ${due.length - MAX_DUE} more. See the Calendar for every deadline.`) : null);
   }
 
   /* =====================================================================

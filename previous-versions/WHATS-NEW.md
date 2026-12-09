@@ -4,6 +4,10 @@ The day-to-day notes for each earlier version, newest first (moved here from [do
 
 Some notes describe things later versions changed or removed (the Quick Links bar, the sidebar's Closed and Archived area, "Vault" before it became Settings).
 
+## What's new in v1.192
+
+- **Firefox: Training's Group box no longer moves as you type.** With Brightness changed in Options (kept per browser, so Firefox had it and Edge didn't), every window is drawn through a brightness filter. Its suggestion lists and calendar were then placed from the window's corner instead of the screen's, so they landed off to the side and below. The window grew a scroll bar, and the box slid sideways with each letter. Now a list or calendar checks where it landed and moves itself under its box, in every window, at any brightness or zoom
+
 ## What's new in v1.191
 
 - **General Files fits on a 1366-wide screen again.** The Age column is short (10mo, 2y, 12d, in 38d), and the full wording is in its hover box ("11 months (335 days) since it was opened"). With the long wording, a case 10 months or more old made the table wider than the page
