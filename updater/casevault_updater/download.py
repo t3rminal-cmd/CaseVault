@@ -138,8 +138,3 @@ def read_manifest(root: str) -> Optional[dict]:
         return data if isinstance(data, dict) and isinstance(data.get("changes"), list) else None
     except (OSError, ValueError):
         return None
-
-
-def clear_staging(settings: Settings) -> None:
-    shutil.rmtree(staging_root(settings), ignore_errors=True)
-

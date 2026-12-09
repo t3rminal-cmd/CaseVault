@@ -15,9 +15,9 @@ An offline, browser-based case file manager that stores everything on your own e
 
 The app detects the browser and picks the mode by itself. The data format on the SSD is identical in both.
 
-## What's New in v1.194
+## What's New in v1.195
 
-- Narrative Helper: Polish keeps the length (paragraphs in time order, every fact); a too-short answer is written again in full; long text fits; Apt = Apartment in *Left out*.
+- Needs Attention: deadlines within 30, 60 and 90 days. Sidebar Style (Boxes, Tree, Color-Coded, Labeled Sections). Hover animation on files and folders. Code clean-up.
 
 ## What CaseVault Does
 

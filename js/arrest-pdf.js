@@ -58,16 +58,6 @@
     const fill = (x, yy, w, h, gray = 0.9) => ops.push(`${gray} g ${x.toFixed(2)} ${yy.toFixed(2)} ${w.toFixed(2)} ${h.toFixed(2)} re f 0 g`);
     const center = (x, w, yy, s, size, bold) => text(x + (w - width(s, size, bold)) / 2, yy, s, size, bold);
 
-    // "Label: value": the label in bold, the value after it (wrapping under itself). -> height used.
-    const kv = (x, yy, label, value, { max = 200, size = 10, vbold = false } = {}) => {
-      const lab = label ? `${label} ` : '';
-      const lw = width(lab, size, true);
-      text(x, yy, lab, size, true);
-      const lines = wrap(clean(value), size, Math.max(30, max - lw), vbold);
-      lines.forEach((l, j) => text(x + lw, yy - j * (size + 2), l, size, vbold));
-      return Math.max(1, lines.length) * (size + 2);
-    };
-
     // v1.45: values in light grey boxes, every label of a list the same width so the boxes line up.
     const BOX = 0.92;
     const kvList = (x, yy, rows, w, size = 10) => {

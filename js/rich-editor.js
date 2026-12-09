@@ -478,12 +478,7 @@
     return api;
   }
 
-  /** The text as HTML for the clipboard, so it pastes into Word formatted. */
-  function clipboardHTML(md, render) {
-    return `<html><body>${render(String(md || '')).replace(/\u2003/g, '&emsp;')}</body></html>`;
-  }
-
-  const api = { toMarkdown, toHTML, create, clipboardHTML };
+  const api = { toMarkdown, toHTML, create };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else root.CVRichEditor = api;
 })(this);

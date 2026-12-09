@@ -54,6 +54,15 @@
   const TEXT_SIZES = [100, 110, 125];
   const getTextSize = () => { const v = read(TEXT_KEY, { min: 100, max: 125 }, 100); return TEXT_SIZES.includes(v) ? v : 100; };
   const getBrightness = () => read(BRIGHT_KEY, BRIGHT, 100);
+  // v1.195: how the case list on the left shows which folder each case belongs to (this PC).
+  const SIDE_KEY = 'casevault-sidebar';
+  const SIDE_CHOICES = [
+    ['boxes', 'Boxes', 'As before: each folder and case in its own box.'],
+    ['tree', 'Tree', 'Like File Explorer: thin lines run from each folder to the cases in it, with no boxes.'],
+    ['color', 'Color-Coded', 'Each Mission gets its own color; its cases carry the same color stripe. General Files is gray.'],
+    ['labels', 'Labeled Sections', 'Folders are solid header bars, and each case shows a small tag naming its folder.'],
+  ];
+  const getSideStyle = () => { try { const v = root.localStorage.getItem(SIDE_KEY); return SIDE_CHOICES.some(([k]) => k === v) ? v : 'boxes'; } catch { return 'boxes'; } };
 
   // Zoom scales the whole page; brightness darkens or lightens it. Dialogs sit above the page in
   // the browser's top layer, so they get the same brightness filter themselves (css: .bright-adjusted).
@@ -69,6 +78,8 @@
     if (z === 100 || !zoomWorks) html.style.removeProperty('--z'); else html.style.setProperty('--z', String(z / 100));
     const t = getTextSize();
     if (t === 100) html.removeAttribute('data-text'); else html.setAttribute('data-text', String(t));
+    const side = getSideStyle();
+    if (side === 'boxes') html.removeAttribute('data-side'); else html.setAttribute('data-side', side);
     const b = getBrightness();
     html.style.setProperty('--cv-brightness', String(b / 100));
     html.classList.toggle('bright-adjusted', b !== 100);
@@ -83,6 +94,12 @@
   }
   const setZoom = (v) => { write(ZOOM_KEY, clampTo(v, ZOOM, 100), 100); applyDisplay(); };
   const setBrightness = (v) => { write(BRIGHT_KEY, clampTo(v, BRIGHT, 100), 100); applyDisplay(); };
+  const setSideStyle = (v) => {
+    try { if (v === 'boxes' || !SIDE_CHOICES.some(([k]) => k === v)) root.localStorage.removeItem(SIDE_KEY); else root.localStorage.setItem(SIDE_KEY, v); } catch { /* this session only */ }
+    applyDisplay();
+    // the case list lines its counts up again for the new style
+    if (root.dispatchEvent && root.CustomEvent) root.dispatchEvent(new CustomEvent('cv-side-style', { detail: getSideStyle() }));
+  };
   const setTextSize = (v) => { write(TEXT_KEY, TEXT_SIZES.includes(Number(v)) ? Number(v) : 100, 100); applyDisplay(); };
 
   /* ---------- Dev Tools: make a document fictitious ---------- */
@@ -275,6 +292,7 @@
       card('zoom-in', 'Zoom', 'Everything in CaseVault bigger or smaller. Ctrl + and Ctrl − in the browser do the same.',
         slider('Zoom', ZOOM, getZoom(), (v) => `${v}%`, setZoom, 'Makes everything in CaseVault bigger or smaller.')),
       textCard(),
+      sideCard(),
       card('sun-fill', 'Brightness', 'Darker or lighter, for example in a dark room at night.',
         slider('Brightness', BRIGHT, getBrightness(), (v) => `${v}%`, setBrightness, 'Darkens or lightens CaseVault.')),
       saveCard(),
@@ -292,6 +310,23 @@
     pick(getTextSize());
     return card('type-bold', 'Bigger Text', 'Only the words get bigger; the layout stays as it is. Zoom makes everything bigger.',
       h('div', { class: 'opt-row opt-choices', role: 'radiogroup', 'aria-label': 'Text size' }, ...btns));
+  }
+
+  /** v1.195: Sidebar Style: four ways to show which folder a case belongs to, each with a small picture. */
+  function sideCard() {
+    const { h } = ui;
+    const note = h('span', { class: 'muted small block opt-save-note' });
+    const mini = (k) => h('span', { class: `side-prev side-prev-${k}`, 'aria-hidden': 'true' },
+      h('span', { class: 'sp-f' }), h('span', { class: 'sp-c' }), h('span', { class: 'sp-c' }), h('span', { class: 'sp-f sp-f2' }), h('span', { class: 'sp-c sp-c2' }));
+    const btns = SIDE_CHOICES.map(([k, label, tip]) => h('button', { class: 'btn small opt-choice side-choice', type: 'button', role: 'radio', 'data-side': k, title: tip, onclick: () => pick(k) }, mini(k), h('span', {}, label)));
+    function pick(k) {
+      setSideStyle(k);
+      for (const b of btns) { const on = b.dataset.side === getSideStyle(); b.classList.toggle('active', on); b.setAttribute('aria-checked', String(on)); }
+      note.textContent = SIDE_CHOICES.find(([x]) => x === getSideStyle())[2];
+    }
+    pick(getSideStyle());
+    return card('diagram-3-fill', 'Sidebar Style', 'How the case list on the left shows which folder each case belongs to. Try each one: the list changes at once.',
+      h('div', {}, h('div', { class: 'opt-row opt-choices side-choices', role: 'radiogroup', 'aria-label': 'Sidebar style' }, ...btns), note));
   }
 
   /** v1.132: when typed changes are written to the SSD (this PC). */
@@ -600,7 +635,7 @@
         } }, 'Email it'))));
   }
 
-  const api = { fictitious, anonFindings, anonymize, canKeep, ANON_STYLES, AI_PROMPT, getZoom, getBrightness, setZoom, setBrightness, getTextSize, setTextSize, TEXT_SIZES, applyDisplay, open, contactDev, ZOOM, BRIGHT, getSaveEvery, setSaveEvery, saveEveryMs, SAVE_CHOICES };
+  const api = { fictitious, anonFindings, anonymize, canKeep, ANON_STYLES, AI_PROMPT, getZoom, getBrightness, setZoom, setBrightness, getTextSize, setTextSize, TEXT_SIZES, applyDisplay, open, contactDev, ZOOM, BRIGHT, getSaveEvery, setSaveEvery, saveEveryMs, SAVE_CHOICES, SIDE_CHOICES, getSideStyle, setSideStyle };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else {
     root.CVOptions = api;

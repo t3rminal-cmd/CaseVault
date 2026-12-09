@@ -337,9 +337,6 @@ class UpdaterWindow:
         self.news_btn.configure(text="Hide What's New" if self.panel_open else ("What's New" if self.news else "Show Files"))
         self._place_panel()
 
-    def _show_files(self, lines) -> None:
-        self._show_panel([], lines)
-
     def toggle_files(self) -> None:
         self.showing_files = not self.showing_files
         self._fill()

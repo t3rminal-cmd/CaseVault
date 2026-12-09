@@ -217,6 +217,13 @@ It saves on its own as you type (and with the **Save** button) to `arrest.json` 
 
 The **Overview** screen (click **CaseVault** at the top left) shows counts by status, the next deadline for each active case, and recently updated cases.
 
+### What's new in v1.195
+
+- **Deadlines 90, 60 and 30 days out in Needs Attention.** Besides what is overdue or due this week, the home page now lists each case's next deadline when it is within 90 days, tagged **Within 30 Days** (orange), **Within 60 Days** (amber) or **Within 90 Days** (blue), soonest first.
+- **Sidebar Style: pick how folders stand apart.** Options → Display → **Sidebar Style**: **Boxes** (as before), **Tree** (File Explorer lines from each folder to its cases, no boxes), **Color-Coded** (each Mission its own color, carried by its cases; General Files gray) or **Labeled Sections** (folders as solid header bars, each case tagged with its folder). Kept on this PC; the list changes at once.
+- **Files and folders move under the pointer.** Folders on the home page lift and tilt, cases in the left list slide a little, file rows light up with a stripe, and the quick-action icons wiggle. Off when Windows is set to reduce motion.
+- **Clean-up.** Unused code removed (an old label helper in the arrest report PDF, an unused clipboard helper, two unused updater helpers, styles for a logo no longer shown). A sweep of every file found no personal information: only made-up names, example addresses and 555 numbers.
+
 ### What's new in v1.194
 
 - **Narrative Helper keeps the length.** **Polish** now writes readable paragraphs in time order with every fact stated, about as long as your text, instead of a short summary. **Write From Notes** writes each note out as at least one full sentence.
@@ -229,10 +236,6 @@ The **Overview** screen (click **CaseVault** at the top left) shows counts by st
 - **The Narrative Helper, side by side.** Paste your narrative on the left, say what you want at the top, and **Polish**: the AI writes the polished version on the right. Paste bodies of sentences from several narratives (a line of `---` between them) and **Combine Into One** makes them one, in time order
 - **Affidavit: Cut the Fat, Keep the PC.** A one-click mode that keeps every fact that builds probable cause and cuts repetition, filler and routine steps. Choose the **Warrant or Subpoena** to see which of its usual parts the text covers
 - **Nothing important gets lost.** Under the polished text: any name, date, time, amount or weight from your text that it left out, and anything it added that you didn't give it ([CONFIRM: …]). **Use as Your Text** runs another pass, **Back** undoes one, and the word count shows how much shorter it is
-
-### What's new in v1.192
-
-- **Firefox: Training's Group box no longer moves as you type.** With Brightness changed in Options (kept per browser, so Firefox had it and Edge didn't), every window is drawn through a brightness filter. Its suggestion lists and calendar were then placed from the window's corner instead of the screen's, so they landed off to the side and below. The window grew a scroll bar, and the box slid sideways with each letter. Now a list or calendar checks where it landed and moves itself under its box, in every window, at any brightness or zoom
 
 ### Earlier versions
 
@@ -352,6 +355,7 @@ The Timeline covers the whole **Operation**: the events of every case linked to 
 
 - Entries are always sorted by date.
 - Deadlines show *due today*, *in N days* (amber within a week), or *N days overdue* (red).
+- **Needs Attention** on the home page lists each case's next deadline when it is overdue or due within 90 days (v1.195): the week's as before, then **Within 30 Days** (orange), **Within 60 Days** (amber) and **Within 90 Days** (blue). Click one to open the case's Timeline.
 - Tick the checkbox on a deadline when it's done. It's crossed out and no longer counts as upcoming.
 - **Edit** loads an entry back into the form. **Delete** removes it after you confirm.
 - Each case's next open deadline also appears in the left list and on the Overview screen.
@@ -646,7 +650,7 @@ Every hand-off is listed under **Mail prepared from this case** (saved in `mail-
 
 **Menu → Options** has two tabs:
 
-- **Display:** **Zoom** (70–160 %) makes everything bigger or smaller, and **Brightness** (50–130 %) darkens or lightens CaseVault, for example in a dark room. Use the slider or the − and + buttons; **Reset** goes back to 100 %. They're kept in the browser on this PC, like the theme, so each PC has its own.
+- **Display:** **Zoom** (70–160 %) makes everything bigger or smaller, and **Brightness** (50–130 %) darkens or lightens CaseVault, for example in a dark room. **Sidebar Style** (v1.195) changes how the case list on the left shows which folder each case is in: **Boxes** (as before), **Tree** (thin lines from each folder to its cases, like File Explorer), **Color-Coded** (each Mission its own color, carried by its cases; General Files gray) or **Labeled Sections** (folders as solid header bars, each case tagged with its folder's name). Use the slider or the − and + buttons; **Reset** goes back to 100 %. They're kept in the browser on this PC, like the theme, so each PC has its own.
 - **Dev Tools → Document Anonymizer:** turns a real template, report or reference into a fictitious one you can keep as a template or give the AI to learn from.
   1. Paste the text into **Original** (the big box), or drop a Word (**.docx**), Markdown (**.md**) or text (**.txt**) file on the box above it (or click it to choose one). Only its text is used; the file isn't changed.
   2. Optionally, under **Other names to replace**, type names the rules might not recognise, such as nicknames. These, and your own details from My Profile, are always replaced.
