@@ -4,6 +4,10 @@ What each earlier version of CaseVault added or changed, newest first. The main 
 
 The day-to-day "What's new" notes are in [WHATS-NEW.md](WHATS-NEW.md) (the latest few also in [docs/USING-CASEVAULT.md](../docs/USING-CASEVAULT.md)).
 
+## Features (v1.195)
+
+- Needs Attention: deadlines within 30, 60 and 90 days. Sidebar Style (Boxes, Tree, Color-Coded, Labeled Sections). Hover animation on files and folders. Code clean-up.
+
 ## Features (v1.194)
 
 - Narrative Helper: Polish keeps the length (paragraphs in time order, every fact); a too-short answer is written again in full; long text fits; Apt = Apartment in *Left out*.

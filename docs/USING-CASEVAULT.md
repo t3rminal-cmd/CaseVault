@@ -217,6 +217,10 @@ It saves on its own as you type (and with the **Save** button) to `arrest.json` 
 
 The **Overview** screen (click **CaseVault** at the top left) shows counts by status, the next deadline for each active case, and recently updated cases.
 
+### What's new in v1.196
+
+- **Tree is the case list's look.** The left list now shows folders like File Explorer: thin lines run from each folder to the Missions and cases in it, with no boxes, so it is clear which case belongs to which folder. The old look is still there: Options → Display → **Sidebar Style** → **Boxes** (or Color-Coded, or Labeled Sections).
+
 ### What's new in v1.195
 
 - **Deadlines 90, 60 and 30 days out in Needs Attention.** Besides what is overdue or due this week, the home page now lists each case's next deadline when it is within 90 days, tagged **Within 30 Days** (orange), **Within 60 Days** (amber) or **Within 90 Days** (blue), soonest first.
@@ -230,12 +234,6 @@ The **Overview** screen (click **CaseVault** at the top left) shows counts by st
 - **Too short? It writes it again in full.** When the AI's answer comes back much shorter than the mode allows, CaseVault asks it once more for all of it, and keeps the longer one. Tighten and a prompt that asks to shorten have no floor; the affidavit mode may cut up to half.
 - **Long text no longer gets cut off.** The AI's working space grows with your text (up to 16K), so a long narrative and its polished version both fit. The case facts are trimmed to fit, never your text.
 - **"Apt" and "Apartment" are the same.** *Left out from your text* no longer lists an address because the notes say Apt, St or Ave and the polished text spells it out.
-
-### What's new in v1.193
-
-- **The Narrative Helper, side by side.** Paste your narrative on the left, say what you want at the top, and **Polish**: the AI writes the polished version on the right. Paste bodies of sentences from several narratives (a line of `---` between them) and **Combine Into One** makes them one, in time order
-- **Affidavit: Cut the Fat, Keep the PC.** A one-click mode that keeps every fact that builds probable cause and cuts repetition, filler and routine steps. Choose the **Warrant or Subpoena** to see which of its usual parts the text covers
-- **Nothing important gets lost.** Under the polished text: any name, date, time, amount or weight from your text that it left out, and anything it added that you didn't give it ([CONFIRM: …]). **Use as Your Text** runs another pass, **Back** undoes one, and the word count shows how much shorter it is
 
 ### Earlier versions
 
@@ -650,7 +648,7 @@ Every hand-off is listed under **Mail prepared from this case** (saved in `mail-
 
 **Menu → Options** has two tabs:
 
-- **Display:** **Zoom** (70–160 %) makes everything bigger or smaller, and **Brightness** (50–130 %) darkens or lightens CaseVault, for example in a dark room. **Sidebar Style** (v1.195) changes how the case list on the left shows which folder each case is in: **Boxes** (as before), **Tree** (thin lines from each folder to its cases, like File Explorer), **Color-Coded** (each Mission its own color, carried by its cases; General Files gray) or **Labeled Sections** (folders as solid header bars, each case tagged with its folder's name). Use the slider or the − and + buttons; **Reset** goes back to 100 %. They're kept in the browser on this PC, like the theme, so each PC has its own.
+- **Display:** **Zoom** (70–160 %) makes everything bigger or smaller, and **Brightness** (50–130 %) darkens or lightens CaseVault, for example in a dark room. **Sidebar Style** (v1.195) changes how the case list on the left shows which folder each case is in: **Tree** (the default since v1.196: thin lines from each folder to its cases, like File Explorer), **Boxes** (the look before v1.196), **Color-Coded** (each Mission its own color, carried by its cases; General Files gray) or **Labeled Sections** (folders as solid header bars, each case tagged with its folder's name). Use the slider or the − and + buttons; **Reset** goes back to 100 %. They're kept in the browser on this PC, like the theme, so each PC has its own.
 - **Dev Tools → Document Anonymizer:** turns a real template, report or reference into a fictitious one you can keep as a template or give the AI to learn from.
   1. Paste the text into **Original** (the big box), or drop a Word (**.docx**), Markdown (**.md**) or text (**.txt**) file on the box above it (or click it to choose one). Only its text is used; the file isn't changed.
   2. Optionally, under **Other names to replace**, type names the rules might not recognise, such as nicknames. These, and your own details from My Profile, are always replaced.

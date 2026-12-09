@@ -15,9 +15,9 @@ An offline, browser-based case file manager that stores everything on your own e
 
 The app detects the browser and picks the mode by itself. The data format on the SSD is identical in both.
 
-## What's New in v1.195
+## What's New in v1.196
 
-- Needs Attention: deadlines within 30, 60 and 90 days. Sidebar Style (Boxes, Tree, Color-Coded, Labeled Sections). Hover animation on files and folders. Code clean-up.
+- The case list on the left is a Tree by default (Options → Display → Sidebar Style for Boxes and the others).
 
 ## What CaseVault Does
 
