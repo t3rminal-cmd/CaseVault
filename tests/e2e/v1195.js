@@ -51,9 +51,9 @@ const ok = (c, m) => console.log(c ? 'PASS' : 'FAIL', m);
   const tree = await p.evaluate(() => {
     const g = document.querySelector('#case-list .mission-children .op-group');
     const li = document.querySelector('#case-list .mission-children > li');
-    return { border: getComputedStyle(g).borderTopWidth, line: getComputedStyle(li, '::before').borderLeftStyle };
+    return { border: getComputedStyle(g).borderTopColor, line: getComputedStyle(li, '::before').borderLeftStyle };
   });
-  ok(tree.border === '0px' && tree.line === 'solid', `Tree: no boxes, lines to each folder: ${JSON.stringify(tree)}`);
+  ok(tree.border === 'rgba(0, 0, 0, 0)' && tree.line === 'solid', `Tree: no boxes, lines to each folder: ${JSON.stringify(tree)}`);
 
   // 4. Color-Coded: each Mission its own color.
   await p.evaluate(() => CVOptions.setSideStyle('color'));

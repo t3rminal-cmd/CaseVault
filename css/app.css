@@ -4985,24 +4985,22 @@ table.files tbody tr:hover td:first-child .bi, table.files tbody tr:hover td:fir
 .side-prev-labels .sp-f { background: #1e3a5f; opacity: 1; }
 .side-prev-labels .sp-c { margin-left: 0; background: linear-gradient(90deg, var(--accent) 0 30%, transparent 30%); opacity: .8; border-bottom: 1px solid var(--border); }
 
-/* --- Tree: no boxes; thin lines from each folder to what is in it. --- */
-html[data-side="tree"] #case-list .op-group,
-html[data-side="tree"] #case-list .op-group.mission-group,
-html[data-side="tree"] #case-list .mission-children .op-group { border: 0 !important; background: transparent !important; box-shadow: none !important; }
-html[data-side="tree"] #case-list .mission-children { border-top: 0; padding: 0 0 .2rem 0; gap: 0; }
+/* --- Tree: no boxes; thin lines from each folder to what is in it. A folder or case that is
+   due, has an arrest, or is closed in an open Mission keeps its warning colors (v1.196). --- */
+html[data-side="tree"] #case-list .op-group:not(.has-reminder),
+html[data-side="tree"] #case-list .op-group.mission-group { border-color: transparent !important; background: transparent !important; box-shadow: none !important; }
+html[data-side="tree"] #case-list .mission-children { border-top: 0; padding: 0 0 .2rem 0; gap: .15rem; }
 html[data-side="tree"] #case-list .op-cases { padding: 0 0 .15rem 0; }
 html[data-side="tree"] #case-list .op-cases::before { display: none; }
 html[data-side="tree"] #case-list .mission-children, html[data-side="tree"] #case-list .op-cases { margin-left: 1.05rem; }
 html[data-side="tree"] #case-list .mission-children > li, html[data-side="tree"] #case-list .op-cases > li { position: relative; padding-left: .95rem; margin-top: 0; }
 html[data-side="tree"] #case-list .mission-children > li::before, html[data-side="tree"] #case-list .op-cases > li::before { content: ""; position: absolute; left: 0; top: 0; height: 1.15rem; width: .75rem; border-left: 1px solid var(--muted); border-bottom: 1px solid var(--muted); opacity: .55; }
 html[data-side="tree"] #case-list .mission-children > li:not(:last-child)::after, html[data-side="tree"] #case-list .op-cases > li:not(:last-child)::after { content: ""; position: absolute; left: 0; top: 1.15rem; bottom: 0; border-left: 1px solid var(--muted); opacity: .55; }
-html[data-side="tree"] #case-list .op-head { padding-top: .3rem; padding-bottom: .3rem; background: transparent; }
-html[data-side="tree"] #case-list .op-head:hover { background: var(--surface-2); }
-html[data-side="tree"] #case-list > li > details > .op-head .op-name { font-weight: 800; }
-html[data-side="tree"] #case-list .op-cases .case-item { margin-left: 0; border: 0; background: transparent; padding: .3rem .45rem; box-shadow: none; }
-html[data-side="tree"] #case-list .op-cases .case-item:hover { background: var(--surface-2); }
-html[data-side="tree"] #case-list .op-cases .case-item.active { background: var(--accent-soft); box-shadow: inset 3px 0 0 var(--accent); }
-html[data-side="tree"] #case-list .op-cases .case-item.has-reminder { box-shadow: inset 3px 0 0 var(--danger); }
+html[data-side="tree"] #case-list .op-group:not(.has-reminder) > .op-head { padding-top: .3rem; padding-bottom: .3rem; background: transparent; }
+html[data-side="tree"] #case-list .op-group:not(.has-reminder) > .op-head:hover { background: var(--surface-2); }
+html[data-side="tree"] #case-list .op-cases .case-item { margin-left: 0; padding: .3rem .45rem; }
+html[data-side="tree"] #case-list .op-cases .case-item:not(.has-reminder):not(.has-arrest):not(.case-dim):not(.active) { border-top-color: transparent; border-right-color: transparent; border-bottom-color: transparent; background: transparent; box-shadow: none; }
+html[data-side="tree"] #case-list .op-cases .case-item:not(.has-reminder):not(.has-arrest):not(.case-dim):hover { background: var(--surface-2); }
 html[data-side="tree"] #case-list > li + li { margin-top: .5rem; }
 
 /* --- Color-Coded: each Mission its own color; its cases carry it. General Files is gray. --- */
