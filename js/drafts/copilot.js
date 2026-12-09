@@ -215,14 +215,48 @@
   /* v1.193: the Narrative Helper: text pasted on the left (one or several pieces) polished on the
    * right, as the prompt at the top asks. The modes are quick prompts; Affidavit cuts what doesn't
    * bear on probable cause and keeps every fact that does. */
+  /* v1.194: keep: the least share of the words on the left the result keeps (Polish keeps about the
+   * same length; notes are written out longer); 0 = no floor (Tighten). */
   const POLISH_MODES = [
-    { id: 'polish', label: 'Polish', prompt: 'Polish it into a clear, professional narrative: first person, past tense, short factual sentences, in time order. Keep every fact.' },
-    { id: 'combine', label: 'Combine Into One', prompt: 'Combine the pieces into one narrative in time order. Where pieces repeat the same event, write it once with every detail from each. Keep every fact.' },
-    { id: 'affidavit', label: 'Affidavit: Cut the Fat, Keep the PC', affidavit: true, prompt: 'Rewrite it as the probable cause section of an affidavit: concise, cut the fat, keep every fact that establishes probable cause.' },
-    { id: 'notes', label: 'Write From Notes', prompt: 'Write the narrative from these notes: first person, past tense, in time order, with the date, time and place of each event. Use only the facts given.' },
-    { id: 'tighten', label: 'Tighten', prompt: 'Make it more concise without losing any fact.' },
-    { id: 'grammar', label: 'Grammar Only', prompt: 'Fix spelling, grammar and punctuation only. Do not change the wording otherwise.' },
+    { id: 'polish', label: 'Polish', keep: 0.85, prompt: 'Polish it into a readable narrative in paragraph form, in chronological order: first person, past tense, every fact stated plainly. Do not summarize or shorten it.' },
+    { id: 'combine', label: 'Combine Into One', keep: 0.7, prompt: 'Combine the pieces into one readable narrative in paragraph form, in chronological order. Where pieces repeat the same event, write it once with every detail from each. Keep every fact.' },
+    { id: 'affidavit', label: 'Affidavit: Cut the Fat, Keep the PC', keep: 0.5, affidavit: true, prompt: 'Rewrite it as the probable cause section of an affidavit: cut the fat, keep every fact that establishes probable cause, stated in full.' },
+    { id: 'notes', label: 'Write From Notes', keep: 1, prompt: 'Write the narrative from these notes in readable paragraphs, in chronological order: first person, past tense, with the date, time and place of each event. Every note becomes at least one full sentence. Use only the facts given.' },
+    { id: 'tighten', label: 'Tighten', keep: 0, prompt: 'Make it more concise without losing any fact.' },
+    { id: 'grammar', label: 'Grammar Only', keep: 0.95, prompt: 'Fix spelling, grammar and punctuation only. Do not change the wording otherwise.' },
   ];
+  const wordCount = (t) => (String(t || '').match(/\S+/g) || []).length;
+  /** v1.194: how long the result should be: { words, min, about } (min 0: no floor). An instruction
+   * typed in the box asks for the Polish length unless it asks to shorten. */
+  function polishLength(text, modeId, instruction = '') {
+    const words = wordCount(text);
+    const mode = POLISH_MODES.find((m) => m.id === modeId);
+    let keep = mode ? mode.keep : (/\b(shorten|shorter|concise|cut|trim|tighten|summar|brief|condense)/i.test(instruction) ? 0 : POLISH_MODES[0].keep);
+    if (words < 40) keep = 0; // a line or two: no floor
+    const min = Math.round(words * keep);
+    const about = Math.round(words * (mode && mode.id === 'notes' ? 1.4 : keep >= 0.85 ? 1 : keep >= 0.7 ? 0.85 : 0.65));
+    return { words, min, about: keep ? about : 0 };
+  }
+  /** v1.194: the context window a polish needs (the prompt, plus the answer at the same length and more),
+   * never less than the profile's and at most 16K. */
+  function polishCtx(messages, srcWords, base = AI.DEFAULT_CTX) {
+    const prompt = messages.reduce((n, m) => n + AI.tokensOf(m.content), 0);
+    const answer = Math.ceil(srcWords * 1.4 * 1.4) + 300;
+    const need = prompt + answer + 200;
+    return Math.min(16384, Math.max(base, Math.ceil(need / 2048) * 2048));
+  }
+  /** v1.194: the case material cut to what fits next to the text and its answer (the text comes first). */
+  function fitMaterial(material, text, max = 16384) {
+    const m = String(material || '');
+    const budget = max - AI.tokensOf(text) * 3 - 1500;
+    if (budget <= 200) return '';
+    const chars = Math.floor(budget * 3.5);
+    return m.length <= chars ? m : `${m.slice(0, chars)}\n…`;
+  }
+  /** v1.194: when the answer came back too short, ask once more for all of it. */
+  function fullerMessages(messages, draft, { words, min, about }) {
+    return [...messages, { role: 'assistant', content: draft }, { role: 'user', content: `That is too short: ${wordCount(draft)} words, and TEXT is ${words}. Facts were left out or summarized. Write it again in full: about ${about || min} words and no fewer than ${min}, readable paragraphs in chronological order, every fact from TEXT stated plainly (who, what, when, where, how). Answer with the text only.` }];
+  }
   /** The pieces of the text on the left: separated by a line of --- (or ***, ===), else one piece. */
   function polishPieces(text) {
     const parts = String(text || '').split(/^\s*(?:-{3,}|\*{3,}|={3,})\s*$/m).map((x) => x.trim()).filter(Boolean);
@@ -235,14 +269,17 @@
     'CUT: repetition, filler words, opinions and conclusions without the facts behind them, and routine steps that do not bear on probable cause (radio traffic, who drove which car, meeting times of the team, administrative steps), and boilerplate.',
     'NEVER drop a name, date, time, address, amount, weight, exhibit or inventory number, or a quote. When in doubt whether a fact bears on probable cause, keep it.',
   ];
-  function polishMessages({ text = '', instruction = '', affidavit = false, material = '', behavior = '', kind = '' } = {}) {
+  function polishMessages({ text = '', instruction = '', affidavit = false, material = '', behavior = '', kind = '', length = null } = {}) {
     const pieces = polishPieces(text);
+    const grammarOnly = /spelling, grammar and punctuation only/i.test(instruction);
     const system = [
       'You are an editor for law-enforcement reports and affidavits. The investigator pasted TEXT on the left of the screen; you write the polished version for the right, as the INSTRUCTION asks.',
       '- Take facts only from TEXT and CASE MATERIAL. Never invent a fact. When a fact the instruction needs is not there, write [CONFIRM: what is needed].',
       '- Keep every name, date, time, address, amount, weight, exhibit and inventory number and quote from TEXT unless the INSTRUCTION says to leave something out.',
       pieces.length > 1 ? `- TEXT has ${pieces.length} pieces (PIECE 1, PIECE 2…), which may overlap. Make them one narrative in time order: an event told in more than one piece is written once, with every detail from each.` : '',
       ...(affidavit ? PC_RULES.map((r) => `- ${r}`) : []),
+      !affidavit && !grammarOnly ? '- Write readable paragraphs of full sentences (not a list or bullet points), one paragraph for each event or time, in chronological order. State each fact plainly: who, what, when, where and how.' : '',
+      length && length.min ? `- LENGTH: TEXT is ${length.words} words. Write about ${length.about} words and never fewer than ${length.min}. Do not summarize or merge facts away: every fact in TEXT gets its own clause or sentence.` : '',
       kind ? `- It is for: ${kind}.` : '',
       '- Answer with the polished text only: no introduction, no explanation, no notes, no quotation marks or code fences around it.',
       behavior ? `\nHOUSE STYLE\n${behavior}` : '',
@@ -285,6 +322,10 @@
     for (const m of t.matchAll(/\b(January|February|March|April|May|June|July|August|September|October|November|December)\s+(\d{1,2}),?\s+(\d{4})\b/gi)) out.add(`${m[3]}-${pad(MONTHS.indexOf(m[1].toLowerCase()) + 1)}-${pad(m[2])}`);
     return out;
   }
+  /* v1.194: notes say Apt, St, Ave; the polished text says Apartment, Street, Avenue (and back). */
+  const ABBR = {};
+  [['apt', 'apartment'], ['st', 'street'], ['ave', 'avenue'], ['rd', 'road'], ['blvd', 'boulevard'], ['dr', 'drive'], ['ln', 'lane'], ['ct', 'court'], ['hwy', 'highway'], ['pkwy', 'parkway'], ['pl', 'place'], ['ste', 'suite'], ['bldg', 'building'], ['cir', 'circle'], ['ter', 'terrace'], ['mt', 'mount'], ['ft', 'fort']]
+    .forEach(([a, b]) => { (ABBR[a] = ABBR[a] || []).push(b); (ABBR[b] = ABBR[b] || []).push(a); });
   /**
    * What the AI's text says that neither the text it was given nor the case material does: dates,
    * times, dollar amounts, weights and capitalised names. -> [strings], to check before using it.
@@ -323,7 +364,7 @@
       const words = m[0].split(/\s+/).filter((w) => !skip.has(w.replace(/\.$/, '')));
       if (words.length < 2) continue;
       if (MONTHS.includes(words[0].toLowerCase())) continue;
-      if (!words.every((w) => has(w.replace(/\.$/, '')))) add(words.join(' '));
+      if (!words.every((w) => { const x = w.replace(/\.$/, ''); return has(x) || (ABBR[x.toLowerCase()] || []).some(has); })) add(words.join(' '));
     }
     return found;
   }
@@ -503,7 +544,7 @@
     return full;
   }
 
-  const api = { POLISH_MODES, PC_RULES, polishPieces, polishMessages, droppedFacts, EVENTS_SCHEMA, eventsMessages, parseEvents, sameEvent, chatJSON, SECTION_PLANS, sectionPlan, factsOnly, fixFactsMessages, markUnsupported, EDIT_PROMPTS, editMessages, cleanEdit, datesIn, newFacts, contactLines, rephraseMessages, reviewMessages, DEA_STANDARD, KEEP_ALIVE: AI.KEEP_ALIVE, keepAlive, fastModel, numCtxForModel, isSmallModel, suggest, suggestPrompt, draftMessages, relevantPassages, streamChat, DRAFT_RULES };
+  const api = { POLISH_MODES, PC_RULES, polishPieces, polishMessages, polishLength, polishCtx, fitMaterial, fullerMessages, wordCount, droppedFacts, EVENTS_SCHEMA, eventsMessages, parseEvents, sameEvent, chatJSON, SECTION_PLANS, sectionPlan, factsOnly, fixFactsMessages, markUnsupported, EDIT_PROMPTS, editMessages, cleanEdit, datesIn, newFacts, contactLines, rephraseMessages, reviewMessages, DEA_STANDARD, KEEP_ALIVE: AI.KEEP_ALIVE, keepAlive, fastModel, numCtxForModel, isSmallModel, suggest, suggestPrompt, draftMessages, relevantPassages, streamChat, DRAFT_RULES };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else root.CVCopilot = api;
 })(this);
