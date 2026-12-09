@@ -57,12 +57,12 @@
   // v1.195: how the case list on the left shows which folder each case belongs to (this PC).
   const SIDE_KEY = 'casevault-sidebar';
   const SIDE_CHOICES = [
-    ['boxes', 'Boxes', 'As before: each folder and case in its own box.'],
-    ['tree', 'Tree', 'Like File Explorer: thin lines run from each folder to the cases in it, with no boxes.'],
+    ['tree', 'Tree', 'Like File Explorer: thin lines run from each folder to the cases in it, with no boxes. The default (v1.196).'],
+    ['boxes', 'Boxes', 'The look before v1.196: each folder and case in its own box.'],
     ['color', 'Color-Coded', 'Each Mission gets its own color; its cases carry the same color stripe. General Files is gray.'],
     ['labels', 'Labeled Sections', 'Folders are solid header bars, and each case shows a small tag naming its folder.'],
   ];
-  const getSideStyle = () => { try { const v = root.localStorage.getItem(SIDE_KEY); return SIDE_CHOICES.some(([k]) => k === v) ? v : 'boxes'; } catch { return 'boxes'; } };
+  const getSideStyle = () => { try { const v = root.localStorage.getItem(SIDE_KEY); return SIDE_CHOICES.some(([k]) => k === v) ? v : 'tree'; } catch { return 'tree'; } };
 
   // Zoom scales the whole page; brightness darkens or lightens it. Dialogs sit above the page in
   // the browser's top layer, so they get the same brightness filter themselves (css: .bright-adjusted).
@@ -79,7 +79,7 @@
     const t = getTextSize();
     if (t === 100) html.removeAttribute('data-text'); else html.setAttribute('data-text', String(t));
     const side = getSideStyle();
-    if (side === 'boxes') html.removeAttribute('data-side'); else html.setAttribute('data-side', side);
+    html.setAttribute('data-side', side); // v1.196: Tree unless another style is picked
     const b = getBrightness();
     html.style.setProperty('--cv-brightness', String(b / 100));
     html.classList.toggle('bright-adjusted', b !== 100);
@@ -95,7 +95,7 @@
   const setZoom = (v) => { write(ZOOM_KEY, clampTo(v, ZOOM, 100), 100); applyDisplay(); };
   const setBrightness = (v) => { write(BRIGHT_KEY, clampTo(v, BRIGHT, 100), 100); applyDisplay(); };
   const setSideStyle = (v) => {
-    try { if (v === 'boxes' || !SIDE_CHOICES.some(([k]) => k === v)) root.localStorage.removeItem(SIDE_KEY); else root.localStorage.setItem(SIDE_KEY, v); } catch { /* this session only */ }
+    try { if (v === 'tree' || !SIDE_CHOICES.some(([k]) => k === v)) root.localStorage.removeItem(SIDE_KEY); else root.localStorage.setItem(SIDE_KEY, v); } catch { /* this session only */ }
     applyDisplay();
     // the case list lines its counts up again for the new style
     if (root.dispatchEvent && root.CustomEvent) root.dispatchEvent(new CustomEvent('cv-side-style', { detail: getSideStyle() }));

@@ -37,10 +37,12 @@ const ok = (c, m) => console.log(c ? 'PASS' : 'FAIL', m);
   await p.evaluate(() => { CVOptions.open(window.CaseVaultUI); });
   await p.waitForSelector('.side-choice');
   const choices = await p.evaluate(() => [...document.querySelectorAll('.side-choice')].map((x) => ({ t: x.textContent.trim(), top: Math.round(x.getBoundingClientRect().top), on: x.getAttribute('aria-checked') })));
-  ok(choices.map((c) => c.t).join('|') === 'Boxes|Tree|Color-Coded|Labeled Sections' && new Set(choices.map((c) => c.top)).size === 1, `the choices, on one row: ${JSON.stringify(choices)}`);
-  ok(choices[0].on === 'true', 'Boxes (as before) is the default');
+  ok(choices.map((c) => c.t).join('|') === 'Tree|Boxes|Color-Coded|Labeled Sections' && new Set(choices.map((c) => c.top)).size === 1, `the choices, on one row: ${JSON.stringify(choices)}`);
+  ok(choices[0].on === 'true' && await p.evaluate(() => document.documentElement.dataset.side === 'tree'), 'Tree is the default (v1.196)');
+  await p.click('.side-choice[data-side="boxes"]');
+  ok(await p.evaluate(() => document.documentElement.dataset.side === 'boxes' && localStorage.getItem('casevault-sidebar') === 'boxes'), 'Boxes is picked and kept on this PC');
   await p.click('.side-choice[data-side="tree"]');
-  ok(await p.evaluate(() => document.documentElement.dataset.side === 'tree' && localStorage.getItem('casevault-sidebar') === 'tree'), 'Tree is picked and kept on this PC');
+  ok(await p.evaluate(() => document.documentElement.dataset.side === 'tree' && localStorage.getItem('casevault-sidebar') === null), 'Tree again: the default, nothing kept');
   await p.keyboard.press('Escape');
   await p.evaluate(() => { location.hash = '#/operations'; });
   await p.waitForTimeout(600);
@@ -68,8 +70,8 @@ const ok = (c, m) => console.log(c ? 'PASS' : 'FAIL', m);
   // 6. Kept after a reload; Boxes again puts it back as before.
   await p.reload(); await p.waitForTimeout(800);
   ok(await p.evaluate(() => document.documentElement.dataset.side) === 'labels', 'still Labeled Sections after a reload');
-  await p.evaluate(() => CVOptions.setSideStyle('boxes'));
-  ok(await p.evaluate(() => !document.documentElement.hasAttribute('data-side') && localStorage.getItem('casevault-sidebar') === null), 'Boxes: back as before');
+  await p.evaluate(() => CVOptions.setSideStyle('tree'));
+  ok(await p.evaluate(() => document.documentElement.dataset.side === 'tree' && localStorage.getItem('casevault-sidebar') === null), 'Tree: back to the default');
 
   ok(!errs.length, `no page errors: ${errs.join(' | ')}`);
   await b.close();
