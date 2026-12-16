@@ -448,12 +448,18 @@
     const { Save, toast } = ui;
     await Save.flushAll();
     try {
-      // Your own arrest report template (Vault → Templates), else the built-in outline (v1.28).
-      const found = (await Vault.listTemplates()).find((t) => /arrest/i.test(`${t.file} ${t.title}`));
-      const tpl = found || { file: '', title: 'Arrest Report outline' };
+      // Your own arrest report form (Settings → Templates), else the built-in outline (v1.28). v1.198:
+      // only one with {{arrest.…}} placeholders, never another person's finished report or a warrant.
       const caseObj = await Vault.getCase(c.id);
-      const text = found ? await Vault.readTemplate(found.file) : CVDraft.ARREST_OUTLINE;
-      const body = CVDraft.fillTemplate(text, CVDraft.templateContext(caseObj, new Date(), Vault.data.settings.affiant, await templateExtra(caseObj)));
+      let tpl = { file: '', title: 'Arrest Report outline' };
+      let body = '';
+      for (const t of (await root.CVLibraryUI.templates()).filter((x) => /arrest/i.test(x.name) && !/warrant/i.test(x.path))) {
+        if (!(await root.CVLibraryUI.hasPlaceholders(t.path))) continue;
+        tpl = { file: t.path, title: t.name };
+        body = (await root.CVLibraryUI.templateText(t.path, caseObj)).text;
+        break;
+      }
+      if (!body) body = CVDraft.fillTemplate(CVDraft.ARREST_OUTLINE, CVDraft.templateContext(caseObj, new Date(), Vault.data.settings.affiant, await templateExtra(caseObj)));
       const title = `Arrest report${caseObj.people && caseObj.people[0] ? ` - ${caseObj.people[0]}` : ''}`;
       const slug = await Vault.newDraftSlug(c.id, title);
       await Save.track(`draft:${c.id}:${slug}`, () => Vault.saveDraft(c.id, slug, { title, type: 'other', ai: false, template: tpl.file, created: new Date().toISOString() }, body));

@@ -7,7 +7,7 @@
  *   Dev Tools "Document Anonymizer" (was "Make it fictitious"): takes a real template, report or reference and swaps the
  *             personal details (names, phone numbers, addresses, dates of birth, case numbers…)
  *             for made-up fillers such as John Doe and 555-0100, so it can be kept as a template or
- *             given to the AI in the Library. Rules first, then optionally the local AI for anything
+ *             learned from by the AI. Rules first, then optionally the local AI for anything
  *             they missed. Nothing leaves this computer.
  * Contact Dev: a bug report you send yourself, by email or through a web form.
  *
@@ -497,7 +497,6 @@
     const name = h('input', { type: 'text', class: 'dev-name', maxlength: 80, placeholder: 'Name: DEA 6 sample', 'aria-label': 'Name to save it under' });
     const text = () => { const t = outBox.value.trim(); if (!t) toast('Anonymize it first.', 'error'); return t; };
     const fileName = (ext) => `${(name.value.trim() || 'Anonymized document').replace(/\.(md|txt)$/i, '')}.${ext}`;
-    const libFolder = (root.CVLibrary && root.CVLibrary.CATEGORIES[0] && root.CVLibrary.CATEGORIES[0].folder) || 'Report examples';
 
     preview();
     // v1.42: laid out as cards: the Anonymizer in numbered steps, the Emergency Purge apart below it.
@@ -525,19 +524,13 @@
       h('div', { class: 'dev-save' },
         name,
         h('button', { class: 'btn dev-btn', type: 'button', onclick: async () => { const t = text(); if (!t) return; try { await navigator.clipboard.writeText(t); toast('Copied.', 'success', 1500); } catch { toast('Could not copy.', 'error'); } } }, 'Copy'),
-        h('button', { class: 'btn dev-btn', type: 'button', title: 'Save it to Vault → Templates on the SSD.', onclick: async () => {
+        h('button', { class: 'btn dev-btn', type: 'button', title: 'Keep it in Settings → Templates as a Word file: to start a new report from, and for the AI to learn from.', onclick: async () => {
           const t = text(); if (!t) return;
-          const file = fileName('md');
-          try { await ui.Save.track(`template:${file}`, () => Vault.saveTemplate(file, t)); toast(`Saved as the template "${file.replace(/\.md$/i, '')}".`, 'success'); } catch { /* reported by Save */ }
-        } }, 'Save Template'),
-        h('button', { class: 'btn dev-btn', type: 'button', title: 'Add it to the Library (Report Examples) so the AI can learn from it.', onclick: async () => {
-          const t = text(); if (!t) return;
-          try {
-            const path = await ui.Save.track('library', () => Vault.saveLibraryFile(libFolder, fileName('md'), new Blob([t], { type: 'text/markdown' })));
-            toast(`Added to the Library: ${path.replace(/\.md$/i, '')}`, 'success');
-          } catch { /* reported by Save */ }
-        } }, 'Add to Library')),
-      h('p', { class: 'muted small explain' }, 'Detection is a safety net, not a guarantee. Read the result before you save it; anything you add to the Library is read by the AI.')),
+          const title = fileName('md').replace(/\.md$/i, '');
+          const key = root.CVLibrary.guessCategory(title) || 'other';
+          try { await root.CVLibraryUI.saveAsWord(key, title, t); toast(`Saved in Settings → Templates → ${root.CVLibrary.category(key).label}.`, 'success'); } catch { /* reported by Save */ }
+        } }, 'Save Template')),
+      h('p', { class: 'muted small explain' }, 'Detection is a safety net, not a guarantee. Read the result before you save it; the AI on this PC learns from your templates.')),
       purgeSection());
   }
 
@@ -553,7 +546,7 @@
         word.addEventListener('input', () => { btn.disabled = word.value.trim() !== 'PURGE'; });
         return h('form', { class: 'form-grid purge-form', onsubmit: (e) => { e.preventDefault(); if (word.value.trim() === 'PURGE') close(true); } },
           h('h2', { class: 'span-2' }, 'Emergency Purge'),
-          h('p', { class: 'span-2' }, 'Deletes everything CaseVault keeps on the SSD: every case and archived case with its files, drafts, notes, photos and timeline; the backups of vault.json; Ask AI chats; logs; templates; the Library; saved API keys; and vault.json. CaseVault\'s own settings in this browser are cleared too.'),
+          h('p', { class: 'span-2' }, 'Deletes everything CaseVault keeps on the SSD: every case and archived case with its files, drafts, notes, photos and timeline; the backups of vault.json; Ask AI chats; logs; templates; saved API keys; and vault.json. CaseVault\'s own settings in this browser are cleared too.'),
           h('p', { class: 'span-2 danger-text' }, 'There is no undo and no trash. Make sure you have what you need elsewhere.'),
           h('label', { class: 'field span-2' }, h('span', {}, 'Type PURGE to confirm'), word),
           h('div', { class: 'dialog-actions span-2' }, h('button', { class: 'btn', type: 'button', onclick: () => close(false) }, 'Cancel'), btn));

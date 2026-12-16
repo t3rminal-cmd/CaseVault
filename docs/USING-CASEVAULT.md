@@ -83,7 +83,7 @@ The header has three parts:
   - **Robot:** the AI engine. Blue means it's running, and pointing at it shows the model, for example *AI: Quick · Qwen2.5:7b* (model names are shown with a capital first letter everywhere). Red means it isn't running. Click it for AI settings.
   - Moving bars show while the AI is working, and a **memory** icon turns amber or red when memory runs short.
   - **Drive:** green means everything is saved to the SSD, amber means saving, and red with words means something isn't saved (reconnect the SSD).
-- **Right:** two square buttons: **Hide** (the crossed-out eye, privacy screen) and the **menu** (⋮, three dots). Point at one for its name. **Ask AI** and **Notes** are the two square blue buttons at the bottom right of every screen. The menu holds (names on the left, icons in one column on the right). **Reference**, **Library** and **Vault** are on the Overview's banner instead:
+- **Right:** two square buttons: **Hide** (the crossed-out eye, privacy screen) and the **menu** (⋮, three dots). Point at one for its name. **Ask AI** and **Notes** are the two square blue buttons at the bottom right of every screen. The menu holds (names on the left, icons in one column on the right). **Reference** and **Vault** are on the Overview's banner instead:
   - **Theme**, which switches between automatic, light and dark each time you click it (the menu stays open while you choose);
   - **Options** and **Contact Dev** (see below).
 
@@ -99,7 +99,7 @@ The header has three parts:
 - The **Overview** shows your case counts, then, each under a line: **Operations** (a blue folder for each), the open operation's **Timeline**, **Upcoming deadlines**, **Recently updated** (with **Clear**, which empties the list until a case changes again). Quick links open from the **Quick Links** tile (see below).
 - On a narrow window the header buttons shrink to their icons.
 - **Hide the case list** is the button at the top of the list (or Ctrl+\\). The list shrinks to a thin strip with the same button to bring it back. On a phone-width window the list hides completely and the button moves to the header.
-- **Settings** (the ⋮ menu at the top right → **Settings**, or Ctrl+K and type Settings; called Vault before v1.121) opens the settings. **This vault** shows the app version; **Templates** lists the templates you saved. The list on its left (This vault, Backups, Privacy screen, My Profile, Templates, Library, AI writing behavior, Quick links, Always hide, Department mail, Outbound log, Maintenance) jumps to each section, and follows along as you scroll. **Done** is at the top right.
+- **Settings** (the ⋮ menu at the top right → **Settings**, or Ctrl+K and type Settings; called Vault before v1.121) opens the settings. **This vault** shows the app version; **Templates** holds your finished documents. The list on its left (This vault, Backups, Privacy screen, My Profile, Templates, AI writing behavior, Quick links, Always hide, Department mail, Outbound log, Maintenance) jumps to each section, and follows along as you scroll. **Done** is at the top right.
 
 ### Quick links
 
@@ -116,7 +116,7 @@ OSINT and LEO links open the website **in a new browser tab**, outside CaseVault
 
 ## The Overview
 
-With no case open, CaseVault shows the **Overview**: a welcome banner with the date and time, how many cases are open, whether a deadline is due soon (and the next one, one click away), and buttons for **New Case**, **Ask AI**, **Reference**, **Library** and the **Vault**. Below it are the case counts, your operations, upcoming deadlines, recently updated cases and the quick links.
+With no case open, CaseVault shows the **Overview**: a welcome banner with the date and time, how many cases are open, whether a deadline is due soon (and the next one, one click away), and buttons for **New Case**, **Ask AI**, **Reference** and the **Vault**. Below it are the case counts, your operations, upcoming deadlines, recently updated cases and the quick links.
 
 **Operations:** every Operation is a blue folder with its **Operation Number - Operation Name** under it (a number on the folder shows how many cases it holds; a red bell, a deadline due), in Operation Number order, and **All Operations** opens the Operations page. Below it, **General Files** (amber folders, v1.47) holds the cases that aren't in an Operation, a folder for each year they were opened, newest first; **All Cases** opens the General Files page. Click a folder to open it: each case number in it is a card with its status and, in a row, **Reports**, **Photos** (every picture in the case) and **Files** (click the case number for its Details). The operation's **Timeline** (every case number's events, each marked with its case number) opens in its own section above Upcoming Deadlines, drawn as a line you scroll sideways (v1.33): each event or deadline is a dot with its date above and a card below, a red **Today** marker shows where you are, and clicking any of them opens the Timeline tab. **Add Case Number** creates a new case linked to the Operation (in General Files, **New Case**). Click the folder again to close it.
 
@@ -217,6 +217,14 @@ It saves on its own as you type (and with the **Save** button) to `arrest.json` 
 
 The **Overview** screen (click **CaseVault** at the top left) shows counts by status, the next deadline for each active case, and recently updated cases.
 
+### What's new in v1.198
+
+- **Templates: drop in a finished document.** Settings → Templates takes your finished Word or PDF files as they are. There is a folder for each kind: **Vehicle Warrant**, **House Warrant**, **Electronic Warrant**, **Person Warrant**, **Subpoena**, **Preservation Letter**, **Case Summary**, **Reports**, **Directives** and **Other**. Files are sorted by name, or drop one on its folder.
+- **The Library is part of Templates.** One file now does both jobs: it starts a new report (**Use**, or New Report → **Template**) and shows Draft with AI how you write. Your Library files and old templates are in the folders already. Warrants from the old Warrant Examples folder are under **Warrants Not Sorted Yet** until you choose their kind.
+- **The old case stays out.** A report started from a finished document has the old case's names, numbers and addresses marked `[CONFIRM: …]` to fill. An unusual name can slip through, and dates, amounts and facts stay, so go through all of it.
+- **Names are swapped out better for the AI.** A name recognized once in a document is now swapped for a placeholder everywhere in it.
+- The template editor and Edit in Word are gone. Export has one **Save as Template** in place of Save Template and Use as AI Example.
+
 ### What's new in v1.197
 
 - **The Narrative Helper has its own window.** It opens over CaseVault instead of taking over the page, so you can keep working on cases while the AI writes. Drag it by its title bar, resize it from the corner, make it fill the screen, or minimize it to a small bar that says **Writing…** and then **Done**. **Close** hides it; your text stays until CaseVault is closed or the SSD is removed.
@@ -225,13 +233,6 @@ The **Overview** screen (click **CaseVault** at the top left) shows counts by st
 ### What's new in v1.196
 
 - **Tree is the case list's look.** The left list now shows folders like File Explorer: thin lines run from each folder to the Missions and cases in it, with no boxes, so it is clear which case belongs to which folder. The old look is still there: Options → Display → **Sidebar Style** → **Boxes** (or Color-Coded, or Labeled Sections).
-
-### What's new in v1.195
-
-- **Deadlines 90, 60 and 30 days out in Needs Attention.** Besides what is overdue or due this week, the home page now lists each case's next deadline when it is within 90 days, tagged **Within 30 Days** (orange), **Within 60 Days** (amber) or **Within 90 Days** (blue), soonest first.
-- **Sidebar Style: pick how folders stand apart.** Options → Display → **Sidebar Style**: **Boxes** (as before), **Tree** (File Explorer lines from each folder to its cases, no boxes), **Color-Coded** (each Mission its own color, carried by its cases; General Files gray) or **Labeled Sections** (folders as solid header bars, each case tagged with its folder). Kept on this PC; the list changes at once.
-- **Files and folders move under the pointer.** Folders on the home page lift and tilt, cases in the left list slide a little, file rows light up with a stripe, and the quick-action icons wiggle. Off when Windows is set to reduce motion.
-- **Clean-up.** Unused code removed (an old label helper in the arrest report PDF, an unused clipboard helper, two unused updater helpers, styles for a logo no longer shown). A sweep of every file found no personal information: only made-up names, example addresses and 555 numbers.
 
 ### Earlier versions
 
@@ -505,7 +506,7 @@ Some agency forms are *XFA* PDFs, made with Adobe LiveCycle Designer. In Chrome,
 
 Code cards grouped by category. Search by code or words (`agg handgun`), or pick a category. **Click a code to copy it.**
 
-(The DUI guide and the narcotic complaint forms were removed in v1.11. If you imported complaint PDFs in v1.10, they're still on the SSD in `CaseVault-Data\reference\complaints`; move the ones you want into the **Library** or delete the folder.)
+(The DUI guide and the narcotic complaint forms were removed in v1.11. If you imported complaint PDFs in v1.10, they're still on the SSD in `CaseVault-Data\reference\complaints`; move the ones you want into **Templates** or delete the folder.)
 
 ## Saving
 
@@ -659,7 +660,7 @@ Every hand-off is listed under **Mail prepared from this case** (saved in `mail-
      - **Initials** *J. D.* for names; other details get their placeholder (initials would give a number's first digit away).
      `{{placeholders}}` and `[CONFIRM: …]` stay as they are. Names are found with hyphens (*Roe-Poe*), *Mc*/*O'*, particles (*Maria de la Cruz*), in capitals in running text (*arrested JOHN DOE*) and as *DE LA CRUZ, Maria*; headings in capitals are left alone.
   4. **Result** updates as you go. **Anonymize** then, with the Fictitious style and when the local AI is running, lets the AI read the result for anything the rules missed, and the rules run over its version once more (keeping what you chose to keep). **Stop** keeps the rules' version. The line under the buttons lists what was replaced.
-  5. Read the result through and edit it if needed, type a **Name**, then **Copy** it, **Save Template** (Vault → Templates) or **Add to Library** (Report Examples). **Clear** empties everything.
+  5. Read the result through and edit it if needed, type a **Name**, then **Copy** it, or **Save Template** (Settings → Templates). **Clear** empties everything.
 
   Everything happens on this computer: the rules run in the browser, and the AI is Ollama on `127.0.0.1`. Nothing goes online. Detection is a safety net, not a guarantee, so always read the result before you save it.
 - **Dev Tools → Emergency Purge:** deletes everything CaseVault keeps on the SSD at once: every case and archived case (files, photos, drafts, notes, timelines), the backups of `vault.json`, Ask AI chats, logs, templates, the Library, saved API keys and `vault.json`. CaseVault's preferences in this browser and the remembered vault folder are cleared too. Type **PURGE** to confirm. There is no undo. See *What deleting leaves behind* below.
@@ -716,7 +717,7 @@ The **Drafts** tab is where you write documents for the case: affidavits, subpoe
 Give it a title and a type (Case summary, Affidavit, Subpoena, Memo, Other), then choose how to start:
 
 - **Blank.**
-- **Template.** Your agency's formats, stored in `CaseVault-Data\templates\` (see *Templates* below). Case details such as the case number are filled in for you.
+- **Template.** One of your finished documents from Settings → Templates (see *Templates* below), with the old case's names, numbers and addresses marked `[CONFIRM: …]`.
 - **Draft with AI.** Writes a first draft from this case's material (needs the AI model in the header, not **AI: Offline**).
 
 Pick the start from the **Start from** dropdown; the template list shows when you choose Template.
@@ -748,9 +749,9 @@ Click **Draft with AI** in the editor (or pick it when creating a draft) and cho
 - **Document type** (including **Supplemental Report**, **DEA 6**, **DEA 7**, **DEA 7a** and **DEA 202**) and optionally a **template** to follow.
 - **What to use:** the case details (always), the timeline, the notes, and any attached documents. For long documents, CaseVault picks the passages most relevant to the draft.
 - **Writing behavior:** how the AI writes. **DEA-6 style** is the default (third person, SYNOPSIS, numbered DETAILS paragraphs in time order, INDEXING). Others: plain narrative report, affidavit / formal legal, brief summary, and any you make (see *AI writing behavior*).
-- **Library:** the examples to write like and the directives to follow (see *The Library*). Examples of the document type you chose are ticked for you, and so are your "always use" directives.
+- **Write Like:** the examples to write like and the directives to follow (see *Templates*). Examples of the document type you chose are ticked for you, and so are your "always use" directives.
 - **Reference** (optional): the **narcotics street values** and the **incident location and UCR codes**, for values and codes.
-- The AI uses the Library and Reference only for **how** to write (format, headings, tone, wording) and for rules, values and codes, **never as facts of this case**; the names and events in your examples belong to other cases and are never copied. The draft's sources list what was used.
+- The AI uses your templates and Reference only for **how** to write (format, headings, tone, wording) and for rules, values and codes, **never as facts of this case**; the names and events in your examples belong to other cases and are never copied. The draft's sources list what was used.
 - **Header:** unticked (the default), the draft starts straight at the summary (SYNOPSIS). Tick it to start with a header block listing the case officer, the ASA or AUSA, the file and case numbers, the federal jacket number and the date.
 - The case's **Report Fields** go along with the case details.
 - Optional **instructions**, such as "focus on the events of March 14".
@@ -767,25 +768,6 @@ AI-written drafts always show this banner:
 > ⚠ AI-generated draft. Verify every fact against the source before signing or filing.
 
 Read an AI draft as a starting point. It can still misstate things, so check every sentence against the reports.
-
-### The Library
-
-**Vault → Library** holds documents the AI learns from, kept in `CaseVault-Data\library` on the SSD:
-
-| Part | What to put there |
-|---|---|
-| **Report examples** | Finished reports written the way you want: DEA-6s, DEA-7s, DEA-202s, supplementary reports |
-| **Warrant examples** | Search and arrest warrants and affidavits to follow |
-| **Directives** | Policies and directives the AI must follow and may cite |
-| **Other** | Anything else to keep at hand |
-
-- **Add files…** or **Add a folder…** (PDF, Word, text; scanned PDFs are read with OCR the first time). Pick which part first with **Add to**.
-- Each example has a **type** (DEA-6, DEA-7, DEA-202, affidavit, warrant…), guessed from its name; change it if the guess is wrong. Draft with AI picks examples of the type you're writing.
-- Each directive has **Always use**: ticked directives go with every Draft with AI.
-- Each part is a **folder** (v1.188): click its name to open or close it. Click a file's name to see it **as it was saved**: a PDF in CaseVault's PDF viewer, a Word file as a page (headings, bold, lists and tables), a Markdown file formatted. The eye button shows the text the AI reads from it. Move a file between parts with its list, or delete it.
-- **Examples Draft with AI Can Use** is one list: how many examples there are of each type (DEA Style, DEA 7, DEA 7a…). Choose a type to show only those files.
-- Only the AI on this computer reads the Library; it's never sent online. Long files are shortened to fit the AI's window, so short, typical samples work best (two or three good DEA-6s beat twenty).
-- **Real forms with PII are fine.** Library files stay on the encrypted SSD, and only the AI on this computer (Ollama at 127.0.0.1) reads them. They're never sent anywhere. The one thing to watch is the output: the AI is told never to copy names or facts from examples, but a small model can slip, so read every draft for names that belong to another case. If you'd rather not rely on that, black out or replace names in the samples first (*SUBJECT 1*, *SA EXAMPLE*); the AI learns the format just as well.
 
 ### AI writing behavior
 
@@ -808,31 +790,27 @@ The buttons above a report, in order (v1.34): **Word View**, **PDF View**, **Dra
 
 - **Save to Case Files.** A Word file (.docx) is added to the case's Files tab. Recommended: it stays on the encrypted SSD.
 - **Save to PC.** A Word file where you choose: Chrome/Edge ask where to save it, Firefox uses its normal download. Choose a folder on the SSD if you don't want a copy on the PC.
-- **Save Template.** Saves this report as a template in **Vault → Templates** (put placeholders in it there).
+- **Save as Template.** Keeps this report in **Settings → Templates** as a Word file, with names, numbers and addresses swapped for placeholders. Check the text and choose the kind first.
 
 The Word file keeps headings, paragraphs, bold and italic, bullet and numbered lists. Any `[CONFIRM: ...]` left in the text is highlighted yellow in Word so it can't be missed.
 
 ### Templates
 
-A template is your document format (an affidavit, an arrest report, a subpoena…) with **placeholders** where the case details go. Manage them in **Vault → Templates**. Each one is a Markdown file in `CaseVault-Data\templates\` on the SSD.
+**Settings → Templates** holds your finished documents. Drop them in as Word (`.docx`) or PDF files; nothing needs to be prepared. They are kept exactly as they are in `CaseVault-Data\library\` on the SSD, in a folder for each kind: **Vehicle Warrant**, **House Warrant**, **Electronic Warrant**, **Person Warrant**, **Subpoena**, **Preservation Letter**, **Case Summary**, **Reports**, **Directives** and **Other**.
 
-**Adding a template: four ways**
+**Adding files.** Drop any number on the box at the top and each is sorted by its file name: *House Warrant - Example St.docx*, *SW iPhone.pdf*, *Subpoena bank.pdf*. When the name doesn't say what kind it is, it goes in **Other**: choose the kind on its row. To pick the folder yourself, drop the file on it or click its **Add**. An old `.doc` file has to be saved as `.docx` in Word first.
 
-1. **Import your agency's Word form** (easiest): **Import Word, .md or .txt…** and pick the `.docx`. CaseVault turns it into text: headings, bold/italic, lists and tables are kept; fonts, logos and exact spacing aren't (the draft exports to Word with CaseVault's plain layout). Check the text in the editor, put placeholders where case details go, and **Save template**.
-   *Tip:* type the placeholders in Word before you import, for example `{{case.number}}` or `«case.number»`: both come through as `{{case.number}}`.
-2. **From the Library…** (v1.188): pick a Word, PDF or text file in the Library. Its text goes into the editor as a new template: put placeholders where case details go, and **Save template**.
-3. **New template**: paste or type the text and add placeholders.
-4. **Add starter templates**: the Supplemental Report. It's an **example, not a legal form**; use it as a starting point and replace it with your agency's approved format. (The generic affidavit, subpoena, arrest report and case summary were removed in v1.28; a copy still marked *Generic example* is removed from the SSD, one you changed is kept. **Start an arrest report draft** uses your own arrest template, or a built-in outline when you have none.)
+**What one file does**
 
-**Templates are Markdown (`.md`) files** on the SSD, but you don't need to work in Markdown: import a Word `.docx` to make one, and every draft made from a template exports as **Word (.docx)** (Export → *Save to Case Files* or *Save to PC*), and a template itself downloads as `.docx` from Vault → Templates.
+- **Starts a new report.** **Use** makes a report from it in the case you have open; so does New Report → *Start from* → **Template**. The names, phone numbers, addresses, case numbers, plates and dates of birth CaseVault recognizes in it become `[CONFIRM: name 1]`, `[CONFIRM: address 1]` and so on, the same mark each time the same one comes up. Your own details (**My Profile**) stay. **Go through all of it before you use it:** an unusual name can slip through, and the old dates, amounts and facts are still there.
+- **Teaches the AI.** Draft with AI writes like your documents of the same type; a house warrant learns from your house warrants first. The names, numbers and addresses CaseVault recognizes are swapped for placeholders before the AI reads them, and only the AI on this computer does. Read every draft for names that belong to another case. Two or three good examples of each kind work best.
+- **Directives** are the exception: rules the AI follows and can cite, read as they are. **Always use** sends one with every draft.
 
-**Using a template:** in **Settings → Templates** each one has **Use** (makes a report from it in the case you have open and opens it), **Download** (a Word .docx of the template), **Edit**, **Edit in Word** and **Delete**.
+**On each row:** click the name to open the file as it was saved. **Use** starts a report, the arrow saves a copy on this computer, the eye shows the text CaseVault reads from it, and the bin deletes it. The **Show** list narrows the folders to one document type. In **Reports** and **Other** you can also say what each file is an example of (DEA Style, DEA 7, Memo…).
 
-**Editing a template in Word** (v1.188): **Edit in Word** saves the template as a Word file on the SSD, in `CaseVault-Data\templates\word\` (**Copy Path** copies where). Open it in Word, change it (keep the `{{placeholders}}`), and save it there. Then **Bring Back From Word**: Word's version goes into the editor; check it and **Save template**. On the Saved Reports tab, pick **Template** under *Start from*.
+The report keeps a Word file's headings, bold, italics, lists and tables, not its fonts, logo or exact spacing. To work in the original layout, save a copy with the arrow and edit it in Word. A scanned PDF is read with OCR, so check its text with the eye first.
 
-There's no required layout. Plain text works; to format it, `# ` at the start of a line makes a heading (the first heading is the template's name), `**bold**`, `*italic*`, `- ` a bullet, `1. ` a numbered line. **Edit / Delete** change or remove a template. Old `.doc` files: open them in Word and *Save As* `.docx` first.
-
-**Placeholders.** Under the editor, **Placeholders** lists every one; click one to put it at the cursor. Upper and lower case don't matter.
+**Placeholders** are optional. Type one of these in a Word file before you drop it in, and it is filled from the case. Upper and lower case don't matter.
 
 | Placeholder | Becomes |
 |---|---|
@@ -846,10 +824,10 @@ There's no required layout. Plain text works; to format it, `# ` at the start of
 | `{{today}}` / `{{today.iso}}` | Today, as *September 28, 2026* / *2026-09-28* |
 | `{{arrest.name}}`, `{{arrest.dob}}`, `{{arrest.description}}` | The first arrestee from **Arrest details**: full name, date of birth (September 30, 2026 style), and "sex, race, height, weight, hair, eyes" |
 | `{{arrest.charges}}` | The charges, one numbered line each: *1. statute — charge (level, degree; 2 counts)* |
-| `{{arrest.date}}`, `{{arrest.time}}`, `{{arrest.location}}`, `{{arrest.bookingNumber}}`, `{{arrest.facility}}`, `{{arrest.miranda}}`… | Any arrest detail by its name (the editor's list has them all) |
+| `{{arrest.date}}`, `{{arrest.time}}`, `{{arrest.location}}`, `{{arrest.bookingNumber}}`, `{{arrest.facility}}`, `{{arrest.miranda}}`… | Any arrest detail by its name |
 | `{{arrest.2.name}}`, `{{arrest.2.charges}}`… | The second arrestee (and so on); `{{arrest.names}}` lists them all |
 | `{{closure.disposition}}`, `{{closure.reason}}`, `{{closure.date}}`, `{{closure.note}}` | How the case was closed |
-| `{{report.offense}}`, `{{report.ucr}}`, `{{report.date}}`, `{{report.evidence}}`, `{{report.narrative}}`… | Any entry on the **Draft** tab by its name (the editor's list has them all) |
+| `{{report.offense}}`, `{{report.ucr}}`, `{{report.date}}`, `{{report.evidence}}`, `{{report.narrative}}`… | Any entry on the **Draft** tab by its name |
 | `{{confirm: badge number}}` | `[CONFIRM: badge number]` |
 
 A placeholder with no value (for example a case without a client) becomes `[CONFIRM: case.client]`, so nothing missing slips through.
@@ -866,7 +844,7 @@ A placeholder with no value (for example a case without a client) becomes `[CONF
 
 | Where | What |
 |---|---|
-| **SSD, `V:\CaseVault-Data\`** | All case data: details, notes, timelines, files (in their document folders), drafts, consistency checks and the text read from documents, mail logs, templates, the **Library** for the AI (`library\`), settings (including the AI writing behaviors and Quick links, (including the privacy-screen PIN hash, **My details**, mail settings and the PII watch list), backups and the outbound log (`logs\`). Active cases are in `cases\<case>\`, archived cases in `archive\<case>\` (same contents). |
+| **SSD, `V:\CaseVault-Data\`** | All case data: details, notes, timelines, files (in their document folders), drafts, consistency checks and the text read from documents, mail logs, your **Templates** (`library\`), settings (including the AI writing behaviors and Quick links, (including the privacy-screen PIN hash, **My details**, mail settings and the PII watch list), backups and the outbound log (`logs\`). Active cases are in `cases\<case>\`, archived cases in `archive\<case>\` (same contents). |
 | **SSD, `W:\`** | The launcher, the helper, the AI engine and its models. No case data. |
 | **The browser on this PC** | The CaseVault app files (so it opens offline), in Chrome/Edge a *pointer* to the vault folder so it can offer **Reconnect**, and display preferences (theme, zoom, brightness, time format, the AI profile). No case data. (Which operations are folded in the case list is kept in `vault.json` on the SSD, since v1.28.) |
 | **GitHub** | Only the app's code. Case data can never be committed; the repository blocks it. |
