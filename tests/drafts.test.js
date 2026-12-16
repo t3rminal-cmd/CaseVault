@@ -38,7 +38,6 @@ async function roundTrip(Vault, rootHandle) {
   // v1.28: the retired generic templates go from the SSD unless they were changed.
   await Vault.saveTemplate('generic-affidavit.md', '# Affidavit\n\n> **Generic example, not a legal form.** x\n');
   await Vault.saveTemplate('generic-subpoena.md', '# Subpoena\n\nMy own wording, kept.\n');
-  assert.deepStrictEqual((await Vault.addStarterTemplates()).length, 0, 'v1.48: no built-in templates');
   const templates = await Vault.listTemplates();
   assert.deepStrictEqual(templates.map((t) => t.title), ['Subpoena']);
   await Vault.saveTemplate('agency-affidavit.md', '# Agency affidavit\n\nCase {{case.number}}');

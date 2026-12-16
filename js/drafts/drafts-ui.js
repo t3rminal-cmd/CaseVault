@@ -1,5 +1,5 @@
 /* CaseVault — the "Drafts" tab: draft editor with local-AI suggestions, "Draft with AI",
- * [CONFIRM: ...] checklist, templates, .docx export, and a one-click consistency check.
+ * [CONFIRM: ...] checklist, .docx export, and a one-click consistency check.
  *
  * Drafts are Markdown files in cases/<case-id>/drafts/ on the SSD (see draft-core.js). Every AI call
  * goes to the local Ollama engine only (see copilot.js); nothing typed here leaves the computer.
@@ -23,7 +23,7 @@
     if (sub) return renderEditor(panel, c, token, decodeURIComponent(sub));
     const { h, state, fmtDateTime, toast, go, Save, confirmDialog } = ui;
     // v1.171: the Timeline too, for New Report's "A Timeline Buy" (read with the rest, before anything is drawn).
-    const [drafts, templates, notesText, timeline] = await Promise.all([Vault.listDrafts(c.id), Vault.listTemplates(), Vault.getNotes(c.id).catch(() => ''),
+    const [drafts, templates, notesText, timeline] = await Promise.all([Vault.listDrafts(c.id), root.CVLibraryUI.templates(), Vault.getNotes(c.id).catch(() => ''),
       Vault.getTimeline(c.id).catch((err) => { if (FS.isDisconnectError(err)) throw err; return null; })]);
     if (token !== state.renderToken) return;
     Engine().refresh().then(() => { if (token === state.renderToken) drawStart(); });
@@ -32,12 +32,12 @@
     // v1.54: New Report offers three types (reports made before keep theirs).
     const NEW_TYPES = [['summary', 'Case Summary'], ['affidavit', 'Affidavits'], ['other', 'Other']];
     const type = h('select', { 'aria-label': 'Document type' }, NEW_TYPES.map(([k, l]) => h('option', { value: k }, l)));
-    const tplSelect = h('select', { 'aria-label': 'Template' }, templates.map((t) => h('option', { value: t.file }, t.title)));
+    const tplSelect = h('select', { 'aria-label': 'Template' }, root.CVLibraryUI.templateOptions(templates));
+    const tplNow = () => templates.find((t) => t.path === tplSelect.value) || null;
     // Picking a template suggests the matching document type (affidavit, subpoena, ...).
     const guessType = () => {
-      const name = `${tplSelect.value} ${(templates.find((t) => t.file === tplSelect.value) || {}).title || ''}`.toLowerCase();
-      const hit = CVDraft.docTypeOf(name); // v1.48: "DEA 6 sample" is DEA Style
-      if (NEW_TYPES.some(([k]) => k === hit)) type.value = hit;
+      const hit = CVLibrary.reportTypeOf((tplNow() || {}).docType);
+      type.value = NEW_TYPES.some(([k]) => k === hit) ? hit : 'other';
     };
     tplSelect.addEventListener('change', guessType);
     // How to start: a dropdown (Blank, Template, Draft with AI). The template list shows under it
@@ -54,8 +54,8 @@
       tlBuys.length ? h('option', { value: 'buy' }, 'A Timeline Buy') : null);
     const aiNote = h('span', { class: 'muted small block' });
     const tplRow = h('div', { class: 'start-template', hidden: true }, templates.length
-      ? tplSelect
-      : h('span', { class: 'muted small block' }, 'No templates yet. Add or import one under Vault → Templates.'));
+      ? [tplSelect, h('span', { class: 'muted small block' }, 'The old case\'s names, numbers and addresses are marked [CONFIRM: …] to fill. An unusual name can slip through, and its dates, amounts and facts stay: go through all of it.')]
+      : h('span', { class: 'muted small block' }, 'No templates yet. Drop a finished Word or PDF document in Settings → Templates.'));
     const startBox = h('div', { class: 'start-box' }, startSel, tplRow, buyRow, aiNote);
     function drawStart() {
       const ready = aiReady();
@@ -92,13 +92,13 @@
           body = CVDraftFacts.buySkeleton(tlBuys[buyN - 1], { kind: buyKind.value, evidence, title: name });
         }
         if (start === 'template') {
-          if (!templates.length) return toast('Add a template first.', 'error');
-          const tpl = await Vault.readTemplate(tplSelect.value);
-          body = CVDraft.fillTemplate(tpl, CVDraft.templateContext(state.caseObj || c, new Date(), Vault.data.settings.affiant, await CVClosingUI.templateExtra(state.caseObj || c)));
+          if (!tplNow()) return toast('Add a template first, in Settings → Templates.', 'error');
+          try { go(c.id, 'reports', await root.CVLibraryUI.startReport(c.id, tplNow(), { title: title.value.trim(), type: type.value })); } catch (err) { toast(`Could not use ${tplNow().name}: ${err.message}.`, 'error', 8000); }
+          return;
         }
         if (start === 'ai') body = '';
         const slug = await Vault.newDraftSlug(c.id, name);
-        const meta = { title: name, type: start === 'buy' ? 'other' : type.value, ai: false, created: new Date().toISOString(), ...(start === 'template' ? { template: tplSelect.value } : {}) };
+        const meta = { title: name, type: start === 'buy' ? 'other' : type.value, ai: false, created: new Date().toISOString() };
         await Save.track(`draft:${c.id}:${slug}`, () => Vault.saveDraft(c.id, slug, meta, body));
         if (start === 'ai') pendingGenerate = { caseId: c.id, slug };
         go(c.id, 'reports', slug);
@@ -522,16 +522,15 @@
     } }, 'Run consistency check');
     // Export (v1.34): just the three choices. The report is saved as a Word document (.docx).
     const exportMenu = h('details', { class: 'menu export-menu' },
-      h('summary', { class: 'btn small', title: 'Save this report as a Word document, or as a template' }, ui.icon('download'), ' Export ▾'),
+      h('summary', { class: 'btn small', title: 'Save this report as a Word document, or keep it as a template' }, ui.icon('download'), ' Export ▾'),
       h('div', { class: 'menu-items' },
         h('button', { type: 'button', title: 'Saves it as a Word document in this case\'s Files', onclick: () => exportDocx('case') }, ui.icon('folder-plus'), ' Save to Case Files'),
         h('button', { 'data-ro-ok': 'true', type: 'button', title: 'Saves it as a Word document where you choose on this computer', onclick: () => exportDocx('download') }, ui.icon('pc-display'), ' Save to PC'),
-        h('button', { type: 'button', title: 'Keeps this report\'s text as a template in Vault → Templates', onclick: saveAsTemplate }, ui.icon('bookmark-plus'), ' Save Template'),
-        // v1.149: a good report teaches Draft with AI: names and numbers swapped for placeholders first.
-        h('button', { 'data-ro-ok': 'true', type: 'button', class: 'use-example', title: 'Copies this report, anonymized, into the Library as an example for the AI', onclick: async () => {
+        // v1.149, v1.198: names and numbers swapped for placeholders; starts new reports and teaches Draft with AI.
+        h('button', { 'data-ro-ok': 'true', type: 'button', class: 'use-example', title: 'Keeps this report, anonymized, in Settings → Templates: to start a new one from, and for the AI to learn from', onclick: async () => {
           await Save.flushAll();
           await root.CVLibraryUI.addFromReport(c, titleInput.value || meta.title, ta.value, typeSelect.value || meta.type);
-        } }, ui.icon('journal-bookmark'), ' Use as AI Example')));
+        } }, ui.icon('bookmark-plus'), ' Save as Template')));
     // Drafts save by themselves; Save (or Ctrl+S) writes now and says so.
     const saveBtn = h('button', { class: 'btn small primary', type: 'button', icon: 'floppy', title: 'Save now (Ctrl+S). Drafts also save by themselves.', onclick: async () => {
       save(0);
@@ -621,13 +620,13 @@
     }
 
     // v1.183: a report that started as an AI draft, exported: your final version can teach the AI
-    // (Use as AI Example, anonymized). Asked once per report.
+    // (Save as Template, anonymized). Asked once per report.
     function offerAsExample() {
       if (!meta.ai || meta.exampleOffered || !root.CVLibraryUI) return;
       meta.exampleOffered = true;
       save(0);
       setTimeout(async () => {
-        const yes = await ui.confirmDialog({ title: 'Teach the AI with your final version?', message: 'This report started as an AI draft. Your finished version, with names, numbers and addresses swapped for placeholders, can go in the Library as an example, so Draft with AI writes more like you.', confirmText: 'Use as AI Example', cancelText: 'Not This One' });
+        const yes = await ui.confirmDialog({ title: 'Teach the AI with your final version?', message: 'This report started as an AI draft. Your finished version, with names, numbers and addresses swapped for placeholders, can be kept as a template, so Draft with AI writes more like you.', confirmText: 'Save as Template', cancelText: 'Not This One' });
         if (yes) await root.CVLibraryUI.addFromReport(c, titleInput.value || meta.title, ta.value, typeSelect.value || meta.type);
       }, 600);
     }
@@ -686,22 +685,6 @@
       const det = Engine().detected;
       const chat = (det && det.chat) || [];
       return chat.length > 0 && chat.every((m) => m.size != null && m.size < 5);
-    }
-
-    // Export → Save as a template: this report's text becomes a template in Vault → Templates.
-    async function saveAsTemplate() {
-      exportMenu.open = false;
-      const name = await ui.openDialog((close) => {
-        const inp = h('input', { type: 'text', value: meta.title, maxlength: 80, autofocus: true });
-        return h('form', { onsubmit: (e) => { e.preventDefault(); close(inp.value.trim()); } },
-          h('h2', {}, 'Save as a template'),
-          h('p', { class: 'muted small' }, 'Replace this case\'s details with {{placeholders}} afterwards in Vault → Templates (for example {{case.number}}), or use Options → Dev Tools to make it fictitious first.'),
-          ui.field('Template name', inp),
-          CVKit.cancelRow(h, () => close(null), h('button', { class: 'btn primary', type: 'submit' }, 'Save template')));
-      });
-      if (!name) return;
-      const file = `${name.replace(/\.md$/i, '')}.md`;
-      try { await Save.track(`template:${file}`, () => Vault.saveTemplate(file, ta.value)); toast(`Saved as the template "${name}".`, 'success'); } catch { /* reported by Save */ }
     }
 
     // Re-phrase: the selection rewritten the DEA way; shown side by side before it replaces anything.
@@ -840,24 +823,25 @@
     async function openGenerate() {
       await Engine().refresh();
       if (!aiReady()) return toast('The local AI engine is not connected. Start Start-CaseVault.bat on the CV-AI drive, then try again.', 'error', 8000);
-      const [files, templates, library] = await Promise.all([Vault.listFiles(c.id), Vault.listTemplates(), CVLibraryUI.items().catch(() => [])]);
+      const [files, templates, library] = await Promise.all([Vault.listFiles(c.id), CVLibraryUI.templates().catch(() => []), CVLibraryUI.items().catch(() => [])]);
       const docs = files.filter((f) => CVExtract.kindOf(f.name));
       const settings = Vault.data.settings;
       const behaviors = CVLibrary.behaviorsOf(settings);
       const opts = await ui.openDialog((close) => {
         const type = h('select', {}, Object.entries(CVDraft.DOC_TYPES).map(([k, t]) => h('option', { value: k, selected: k === meta.type }, t.label)));
         const tpl = h('select', {}, h('option', { value: '' }, 'None: the standard structure'),
-          templates.map((t) => h('option', { value: t.file, selected: t.file === meta.template }, t.title)));
+          CVLibraryUI.templateOptions(templates, meta.template));
         const useTimeline = h('input', { type: 'checkbox', checked: true });
         const useNotes = h('input', { type: 'checkbox', checked: true });
         const docBoxes = docs.map((f) => h('input', { type: 'checkbox', value: f.name, checked: true }));
         const instr = h('textarea', { rows: 3, placeholder: 'Optional: "Formal tone", "Focus on March 14"' });
         const behavior = h('select', {}, behaviors.map((b) => h('option', { value: b.id, selected: b.id === (meta.behavior || CVLibrary.defaultBehaviorId(settings)) }, b.name)));
-        // Library: examples of the chosen document type are ticked, and the "always use" directives.
+        const kindSel = h('select', { 'aria-label': 'Kind of warrant or subpoena' }); // filled below
+        // Examples of the chosen document type are ticked, and the "always use" directives.
         const libBox = h('div', { class: 'check-reports lib-pick' });
         const libChecks = [];
         const drawLibrary = () => {
-          const pick = CVLibrary.pickForDraft(library, type.value);
+          const pick = CVLibrary.pickForDraft(library, type.value, 3, kindSel.value);
           const on = new Set([...pick.examples, ...pick.directives]);
           libChecks.length = 0;
           const group = (label, list) => (list.length ? [h('span', { class: 'small muted lib-pick-head' }, label), list.map((it) => {
@@ -868,10 +852,8 @@
           const ex = library.filter((i) => (CVLibrary.category(i.category) || {}).role === 'example');
           const dir = library.filter((i) => i.category === 'directives');
           libBox.replaceChildren(...(library.length ? [...group('Examples to write like', ex), ...group('Directives to follow', dir)]
-            : [h('p', { class: 'muted small' }, 'The Library is empty. Add sample reports (DEA-6, DEA-7, DEA-202), warrants and directives in Vault → Library.')]).flat(Infinity));
+            : [h('p', { class: 'muted small' }, 'No templates yet. Drop finished reports (DEA-6, DEA-7, DEA-202), warrants and directives in Settings → Templates.')]).flat(Infinity));
         };
-        type.addEventListener('change', drawLibrary);
-        drawLibrary();
         const useValues = h('input', { type: 'checkbox', checked: /drug|narcotic|cocaine|heroin|fentanyl|meth|cannabis/i.test(`${c.title} ${(c.tags || []).join(' ')}`) });
         const useCodes = h('input', { type: 'checkbox' });
         // Off by default: the draft starts straight with the summary.
@@ -885,12 +867,13 @@
         type.addEventListener('change', showSections);
         showSections();
         // v1.183: the kind of warrant or subpoena: its approved language (Language Bank) and its required elements.
-        const kindSel = h('select', { 'aria-label': 'Kind of warrant or subpoena' });
-        const kindRow = ui.field('Kind', kindSel, '', 'Uses your approved paragraphs for this kind (Vault → Language Bank) and checks the draft for its required elements.');
+        kindSel.addEventListener('change', drawLibrary); // v1.198: a house warrant learns from house warrants
+        const kindRow = ui.field('Kind', kindSel, '', 'Uses your approved paragraphs for this kind (Settings → Language Bank) and checks the draft for its required elements.');
         const drawKinds = () => {
           const list = CVLibrary.typesFor(type.value);
           kindSel.replaceChildren(h('option', { value: '' }, 'Not set'), ...list.map((t) => h('option', { value: t.key, selected: t.key === meta.warrantType }, t.label)));
           kindRow.hidden = !list.length;
+          drawLibrary();
         };
         type.addEventListener('change', drawKinds);
         drawKinds();
@@ -919,7 +902,7 @@
           h('div', { class: 'check-reports' }, sectionRow,
             h('label', { class: 'check-row', title: 'Afterwards, dates, times, amounts, weights and names that the case doesn\'t have are looked at again; what still isn\'t in the case becomes [CONFIRM: …].' }, factCheck, h('span', {}, 'Check its facts afterwards, and mark what the case doesn\'t have [CONFIRM: …]')))),
         ui.field('Writing behavior', behavior),
-        h('div', { class: 'field' }, h('span', { title: 'How to write, never facts: names and events in the examples belong to other cases.' }, 'Library'), libBox),
+        h('div', { class: 'field' }, h('span', { title: 'How to write, never facts: names and events in the examples belong to other cases.' }, 'Write Like'), libBox),
         h('div', { class: 'field' }, h('span', {}, 'Reference'),
           h('div', { class: 'check-reports' },
             h('label', { class: 'check-row' }, useValues, h('span', {}, 'Narcotics street values')),
@@ -980,20 +963,20 @@
           const query = [typeLabel, caseObj.title, opts.instructions, String(notes).slice(0, 600), ...(timeline.events || []).map((e) => e.title)].join(' ');
           const hits = await CVCopilot.relevantPassages({ docs, query, engine: { base: det.base, embed: det.embed }, fetchImpl: Engine().fetchImpl() });
           const passages = hits.map((p) => ({ ...p, docName: docs[p.doc].name }));
-          const template = opts.template ? CVDraft.fillTemplate(await Vault.readTemplate(opts.template), CVDraft.templateContext(caseObj, new Date(), Vault.data.settings.affiant, await CVClosingUI.templateExtra(caseObj))) : '';
+          const template = opts.template ? (await CVLibraryUI.templateText(opts.template, caseObj)).text : '';
           const references = [];
           const libItems = await CVLibraryUI.items().catch(() => []);
-          const chosen = libItems.filter((i) => opts.library.includes(i.path));
+          const chosen = libItems.filter((i) => opts.library.includes(i.path) && i.path !== opts.template); // the template is sent once
           // v1.183: names in examples swapped for placeholders before the AI sees them; past the first
           // example (kept whole, for its structure), only the paragraphs closest to this draft.
-          const exampleTexts = await CVLibraryUI.texts(chosen.filter((i) => i.category !== 'directives').map((i) => i.path), (n) => { msg.textContent = `Reading ${n} from the Library…`; }, { scrub: true });
+          const exampleTexts = await CVLibraryUI.texts(chosen.filter((i) => i.category !== 'directives').map((i) => i.path), (n) => { msg.textContent = `Reading ${n} …`; }, { scrub: true });
           const examples = exampleTexts.map((x, i) => {
             if (!i || !root.CVText) return x;
             const paras = x.text.split(/\n\s*\n/).map((t) => t.trim()).filter((t) => t.length > 40).map((text) => ({ text }));
             const best = CVText.createIndex(paras).search(query, 6).map((p) => p.text);
             return best.length ? { ...x, text: paras.filter((p) => best.includes(p.text)).map((p) => p.text).join('\n\n') } : x;
           });
-          const directives = await CVLibraryUI.texts(chosen.filter((i) => i.category === 'directives').map((i) => i.path), (n) => { msg.textContent = `Reading ${n} from the Library…`; });
+          const directives = await CVLibraryUI.texts(chosen.filter((i) => i.category === 'directives').map((i) => i.path), (n) => { msg.textContent = `Reading ${n} …`; });
           const behaviorPrompt = CVLibrary.behaviorById(Vault.data.settings, opts.behavior).prompt;
           if (opts.values) references.push({ title: 'Narcotics street values', text: CVReference.narcoticsText() });
           if (opts.codes) references.push({ title: 'Incident location codes', text: CVReference.locationCodesText() }, { title: 'UCR codes', text: CVReference.ucrText() });
@@ -1093,217 +1076,7 @@
     }
   }
 
-  /* =====================================================================
-   * Templates (shown in the Vault panel)
-   * ===================================================================== */
-
-  /** The placeholder list under the template editor: click one to put it at the cursor. */
-  function placeholderHelp(area) {
-    const { h } = ui;
-    const arrestKeys = window.CVClosing ? [...CVClosing.ARRESTEE_FIELDS, ...CVClosing.ARREST_FIELDS].map((f) => f.key) : [];
-    const insert = (key) => {
-      const text = `{{${key}}}`;
-      area.focus();
-      area.setRangeText(text, area.selectionStart, area.selectionEnd, 'end');
-      area.dispatchEvent(new Event('input', { bubbles: true }));
-    };
-    return h('details', { class: 'placeholder-help' },
-      h('summary', { title: 'Click one to insert it at the cursor.' }, 'Placeholders'),
-      h('p', { class: 'muted small explain' }, 'When a draft is made, each placeholder is replaced with the case\'s value. Anything empty or unknown becomes [CONFIRM: …] so nothing slips through. Upper/lower case does not matter.'),
-      CVDraft.placeholderGroups(arrestKeys, root.CVReportFields ? CVReportFields.PLACEHOLDERS : []).map((grp) => h('div', { class: 'ph-group' },
-        h('span', { class: 'ph-title small' }, grp.title),
-        h('span', { class: 'ph-keys' }, grp.keys.map((k) => h('button', { class: 'ph-key', type: 'button', title: `Insert {{${k}}}`, onclick: () => insert(k) }, `{{${k}}}`))))));
-  }
-
-  function templateSettings() {
-    const { h, toast, Save } = ui;
-    const box = h('div', {});
-    const editor = h('div', { class: 'template-editor', hidden: true });
-
-    async function draw() {
-      let list = [];
-      try {
-        list = await Vault.listTemplates();
-        for (const t of list) t.word = !!(await Vault.readTemplateWord(t.file).catch(() => null)); // v1.188
-      } catch (err) { if (FS.isDisconnectError(err)) return ui.onDriveLost(); }
-      box.replaceChildren(list.length
-        ? h('ul', { class: 'plain-list template-list' }, list.map((t) => h('li', {},
-          h('span', { title: t.file }, t.title),
-          h('span', { class: 'template-btns' },
-            h('button', { class: 'btn small ghost', type: 'button', icon: 'file-earmark-plus', title: 'Start a new report from this template in the case you have open, with its details filled in.', onclick: () => useTemplate(t) }, 'Use'),
-            h('button', { class: 'btn small ghost', type: 'button', icon: 'download', title: 'Save this template as a Word document (.docx) on this computer, with its {{placeholders}}.', onclick: () => downloadTemplate(t) }, 'Download'),
-            h('button', { class: 'btn small ghost', type: 'button', onclick: () => edit(t.file) }, 'Edit'),
-            // v1.188: edit it in Word, then bring Word's version back as the template.
-            h('button', { class: 'btn small ghost tpl-word', type: 'button', icon: 'file-earmark-word', title: 'Saves this template as a Word file in CaseVault-Data\\templates\\word on the SSD, to open and change in Word. Save it in Word, then Bring Back From Word.', onclick: () => editInWord(t) }, 'Edit in Word'),
-            t.word ? h('button', { class: 'btn small ghost tpl-word-back', type: 'button', icon: 'arrow-counterclockwise', title: 'Turns the Word copy back into this template. You check it before it is saved.', onclick: () => bringBack(t) }, 'Bring Back From Word') : '',
-            h('button', { class: 'btn small ghost', type: 'button', onclick: async () => {
-              if (!window.confirm(`Delete the template "${t.title}" from the SSD?`)) return;
-              try { await Save.track('templates', () => Vault.deleteTemplate(t.file)); draw(); } catch { /* reported */ }
-            } }, 'Delete')))))
-        : h('p', { class: 'muted small' }, 'No templates yet.'));
-    }
-
-    // Use: a new report in the open case, filled from this template, then open it.
-    async function useTemplate(t) {
-      const id = ui.state.caseId;
-      if (!id || Vault.isArchived(id)) return toast('Open a case first (not an archived one), then use the template.', 'error');
-      try {
-        const caseObj = await Vault.getCase(id);
-        const text = CVDraft.fillTemplate(await Vault.readTemplate(t.file), CVDraft.templateContext(caseObj, new Date(), Vault.data.settings.affiant, await CVClosingUI.templateExtra(caseObj)));
-        const name = t.title;
-        const hit = CVDraft.docTypeOf(`${t.file} ${t.title}`);
-        const slug = await Vault.newDraftSlug(id, name);
-        await Save.track(`draft:${id}:${slug}`, () => Vault.saveDraft(id, slug, { title: name, type: hit, ai: false, created: new Date().toISOString(), template: t.file }, text));
-        const d = document.getElementById('dialog');
-        if (d && d.open) d.close();
-        ui.go(id, 'reports', slug);
-        toast(`New report from "${t.title}" in this case.`, 'success');
-      } catch (err) { if (err && err.message) toast(`Could not use the template: ${err.message}`, 'error'); }
-    }
-
-    /** v1.188: a Word file (bytes) as template text: headings, bold/italic, lists and tables kept. */
-    async function wordToTemplate(buf) {
-      const xml = await CVExtract.unzipEntry(buf, 'word/document.xml');
-      if (!xml) throw new Error('it has no document body');
-      const numbering = await CVExtract.unzipEntry(buf, 'word/numbering.xml').catch(() => null);
-      return CVDocxView.toTemplate(CVDocxView.parse(xml, numbering || ''));
-    }
-    /** v1.188: Edit in Word: the template as a .docx on the SSD (CaseVault-Data\templates\word),
-     * with its path to open in Word; Bring Back From Word reads Word's saved version. */
-    async function editInWord(t) {
-      try {
-        const text = await Vault.readTemplate(t.file);
-        const rel = await Save.track('templates', () => Vault.writeTemplateWord(t.file, CVDocx.buildDocx(text, { title: t.title })));
-        const winPath = `${Vault.root.name}\\${rel.split('/').join('\\')}`;
-        const where = CVFormat.pathText(winPath);
-        const n = toast(`Saved for Word: ${where}. Open it in Word from the SSD, change it and save it there, then click Bring Back From Word.`, 'success', 20000);
-        if (n) {
-          const copy = h('button', { class: 'toast-undo', type: 'button' }, 'Copy Path');
-          copy.addEventListener('click', async () => { try { await navigator.clipboard.writeText(winPath); copy.textContent = 'Copied'; } catch { /* shown in the message */ } });
-          n.append(' ', copy);
-        }
-        draw();
-      } catch (err) { toast(`Could not make the Word copy: ${err.message}`, 'error'); }
-    }
-    /** v1.188: Bring Back From Word: Word's copy into the editor, to check and save. */
-    async function bringBack(t) {
-      try {
-        const f = await Vault.readTemplateWord(t.file);
-        if (!f) { toast('The Word copy is not there any more. Click Edit in Word first.', 'error'); draw(); return; }
-        edit(t.file, await wordToTemplate(await f.arrayBuffer()));
-        toast('Word\'s version is in the editor. Check it, then Save Template.', 'success', 7000);
-      } catch (err) { toast(`Could not read the Word copy: ${err.message}. Save it in Word as a Word Document (.docx).`, 'error'); }
-    }
-    /** v1.188: a new template from a file in the Library (Word, PDF, Markdown or text). */
-    async function fromLibrary(path) {
-      const it = (await CVLibraryUI.items()).find((x) => x.path === path);
-      if (!it) return;
-      try {
-        const file = await Vault.readLibraryFile(path);
-        let text;
-        if (/\.docx$/i.test(it.name)) text = await wordToTemplate(await file.arrayBuffer());
-        else if (/\.(md|txt)$/i.test(it.name)) text = await file.text();
-        else text = ((await CVExtract.extract(file, it.name)).paragraphs || []).map((x) => x.text).join('\n\n');
-        if (!String(text).trim()) throw new Error('no text was found in it (a scanned PDF needs OCR)');
-        edit(FS.safeName(`${it.name.replace(/\.[^.]+$/, '')}.md`), text);
-        toast(`Started from "${it.name}". Put {{placeholders}} where case details go, then Save Template.`, 'success', 8000);
-      } catch (err) { toast(`Could not make a template from ${it.name}: ${err.message}`, 'error'); }
-    }
-    const libPick = h('select', { class: 'tpl-lib-pick', 'aria-label': 'Start a template from a Library file' }, h('option', { value: '' }, 'From the Library…'));
-    libPick.addEventListener('change', () => { const v = libPick.value; libPick.value = ''; if (v) fromLibrary(v); });
-    (async () => {
-      try {
-        const list = (await CVLibraryUI.items()).filter((x) => /\.(docx|pdf|md|txt)$/i.test(x.name));
-        libPick.append(...list.map((x) => h('option', { value: x.path }, `${x.name} (${(CVLibrary.category(x.category) || {}).label || 'Library'})`)));
-        if (!list.length) { libPick.disabled = true; libPick.title = 'Add Word, PDF or text files to the Library first.'; }
-      } catch { libPick.disabled = true; }
-    })();
-
-    // Download: the template as a Word document, placeholders and all.
-    async function downloadTemplate(t) {
-      try {
-        const text = await Vault.readTemplate(t.file);
-        const bytes = CVDocx.buildDocx(text, { title: t.title });
-        const type = 'application/vnd.openxmlformats-officedocument.wordprocessingml.document';
-        const fname = `${t.title.replace(/[<>:"/\\|?*]+/g, '-')}.docx`;
-        if (window.showSaveFilePicker) {
-          try {
-            const handle = await window.showSaveFilePicker({ suggestedName: fname, types: [{ description: 'Word document', accept: { [type]: ['.docx'] } }] });
-            const w = await handle.createWritable(); await w.write(new Blob([bytes], { type })); await w.close();
-            toast(`Saved ${fname}.`, 'success');
-            return;
-          } catch (err) { if (err && err.name === 'AbortError') return; }
-        }
-        const url = URL.createObjectURL(new Blob([bytes], { type }));
-        const a = h('a', { href: url, download: fname, hidden: true });
-        document.body.append(a); a.click(); a.remove();
-        setTimeout(() => URL.revokeObjectURL(url), 5000);
-      } catch (err) { toast(`Could not save the template: ${err.message}`, 'error'); }
-    }
-
-    function edit(file, text) {
-      const name = h('input', { value: file || '', placeholder: 'agency-affidavit.md', 'aria-label': 'File name', class: 'template-name' });
-      const area = h('textarea', { rows: 12, class: 'template-text', 'aria-label': 'Template text' });
-      area.value = text != null ? text : '';
-      if (file && text == null) Vault.readTemplate(file).then((t) => { area.value = t || ''; });
-      editor.replaceChildren(
-        ui.field('File name', name),
-        area,
-        placeholderHelp(area),
-        h('div', { class: 'row' },
-          h('div', { class: 'spacer' }),
-          h('button', { class: 'btn', type: 'button', onclick: () => { editor.hidden = true; } }, 'Cancel'),
-          h('button', { class: 'btn primary vault-save', type: 'button', icon: 'save', onclick: async () => {
-            let fname = name.value.trim() || 'template.md';
-            if (!/\.md$/i.test(fname)) fname += '.md';
-            try {
-              await Save.track('templates', () => Vault.saveTemplate(fname, area.value));
-              if (file && FS.safeName(fname) !== file) await Vault.deleteTemplate(file);
-              editor.hidden = true;
-              toast('Template saved to CaseVault-Data\\templates.', 'success');
-              draw();
-            } catch { /* reported by Save */ }
-          } }, 'Save template')));
-      editor.hidden = false;
-      area.focus();
-    }
-
-    // Import: Markdown or text as is; a Word document is converted (headings, bold/italic, lists
-    // and tables kept). {{placeholders}} typed in Word, or «placeholders», carry over.
-    const importInput = h('input', { type: 'file', accept: '.md,.txt,.docx,text/markdown,text/plain,application/vnd.openxmlformats-officedocument.wordprocessingml.document', hidden: true });
-    importInput.addEventListener('change', async () => {
-      const f = importInput.files[0];
-      importInput.value = '';
-      if (!f) return;
-      try {
-        if (/\.docx$/i.test(f.name)) {
-          const buf = await f.arrayBuffer();
-          const xml = await CVExtract.unzipEntry(buf, 'word/document.xml');
-          if (!xml) throw new Error('it has no document body');
-          const numbering = await CVExtract.unzipEntry(buf, 'word/numbering.xml').catch(() => null);
-          const md = CVDocxView.toTemplate(CVDocxView.parse(xml, numbering || ''));
-          edit(FS.safeName(f.name.replace(/\.docx$/i, '.md')), md);
-          toast('Converted from Word. Check the text, add {{placeholders}} where case details go, then Save template.', 'success', 7000);
-        } else {
-          edit(FS.safeName(f.name.replace(/\.txt$/i, '.md')), await f.text());
-        }
-      } catch (err) { toast(`Could not import ${f.name}: ${err.message}`, 'error'); }
-    });
-
-    draw();
-    return h('section', { 'data-section': 'templates' },
-      h('h3', {}, 'Templates'),
-      h('p', { class: 'muted small explain' }, 'Your own document formats for Drafts, kept as Markdown files in CaseVault-Data\\templates on the SSD. To add one: Import your agency\'s Word form (or a .md/.txt file), start From the Library (a Word, PDF or text file there), or New template and paste the text. Edit in Word saves a Word copy to change in Word; Bring Back From Word makes it the template again. Where a case detail goes, put a placeholder like {{case.number}}: the editor lists them all. # at the start of a line makes a heading, **bold**, *italic*, - for a list.'),
-      box,
-      h('div', { class: 'row template-actions' },
-        h('button', { class: 'btn small', type: 'button', onclick: () => edit('', '# New template\n\nCase No. {{case.number}}\n') }, 'New template'),
-        h('button', { class: 'btn small', type: 'button', onclick: () => importInput.click() }, 'Import Word, .md or .txt…'),
-        libPick,
-        importInput),
-      editor);
-  }
-
   function init(kit) { ui = kit; }
 
-  root.CVDraftsUI = { init, render, templateSettings };
+  root.CVDraftsUI = { init, render };
 })(this);

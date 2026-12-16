@@ -11,8 +11,7 @@
  *     mail-log.json       department mail hand-offs
  *     drafts/, checks/    drafts and consistency checks
  *   archive/<case-id>/    archived cases (same layout, read-only in the app)
- *   templates/            document templates
- *   library/              samples and directives the AI learns from (Report examples, Warrant examples, Directives, Other)
+ *   library/              your templates: finished documents by kind, and the AI's directives
  *   chats/                Ask AI conversations you keep (delete them in Ask AI → History)
  *   backups/              dated snapshots of vault.json
  *   logs/                 outbound-YYYY-MM.json: everything that left this computer (never its content)
@@ -23,7 +22,7 @@
 'use strict';
 
 const Vault = (() => {
-  const APP_VERSION = '1.197.0';
+  const APP_VERSION = '1.198.0';
   const SCHEMA = 1;
   const OPERATIONS_VERSION = 1; // v1.46: Operations are records; cases link to one by operationId
   const DATA_DIR = 'CaseVault-Data';
@@ -2030,7 +2029,7 @@ const Vault = (() => {
     return saveDraft(id, slug, v.meta, v.body, { noVersion: true });
   }
 
-  /* ---------- templates (CaseVault-Data/templates/*.md) ---------- */
+  /* ---------- templates before v1.198 (CaseVault-Data/templates/*.md): see adoptTemplates ---------- */
 
   async function templatesDir() {
     return FS.getDir(root, 'templates', true);
@@ -2094,29 +2093,33 @@ const Vault = (() => {
     await FS.remove(await templatesDir(), file);
   }
 
-  /* v1.188: a template's Word copy, to edit in Word: templates\word\<name>.docx. Word changes it
-   * there; Bring Back From Word turns it into the template again. */
-  const templateWordName = (file) => `${String(file).replace(/\.md$/i, '')}.docx`;
-  async function writeTemplateWord(file, bytes) {
-    const dir = await FS.getDir(await templatesDir(), 'word', true);
-    await FS.writeData(dir, templateWordName(file), new Blob([bytes], { type: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document' }));
-    return `templates/word/${templateWordName(file)}`;
-  }
-  async function readTemplateWord(file) {
-    const dir = await FS.getDir(await templatesDir(), 'word', false);
-    return dir ? FS.getFile(dir, templateWordName(file)) : null;
-  }
-
-  // Copies the generic starter templates in; never overwrites a file the user already has.
-  async function addStarterTemplates() {
-    const dir = await templatesDir();
-    const added = [];
-    for (const [file, text] of Object.entries(CVDraft.STARTER_TEMPLATES)) {
-      if (await FS.exists(dir, file)) continue;
-      await FS.writeText(dir, file, text);
-      added.push(file);
-    }
-    return added;
+  /* v1.198: Templates and the Library are one. What was kept in templates\\ (your .md templates, and
+   * their Word copies) moves into the Library's folders. Each file is written, read back and compared
+   * before the old one is removed. folderOf(name) -> the folder to use. Returns how many moved. */
+  function adoptTemplates(folderOf) {
+    return serial('adopt-templates', async () => {
+      const old = await FS.getDir(root, 'templates', false);
+      if (!old) return 0;
+      const same = async (a, b) => {
+        if (!a || !b || a.size !== b.size) return false;
+        const [x, y] = (await Promise.all([a.arrayBuffer(), b.arrayBuffer()])).map((buf) => new Uint8Array(buf));
+        return x.every((v, i) => v === y[i]);
+      };
+      const move = async (dir, name, as) => {
+        const file = await FS.getFile(dir, name);
+        const to = await saveLibraryFile(folderOf(as), as, file);
+        if (!(await same(file, await readLibraryFile(to)))) throw new Error(`${name} did not copy correctly; it stays in templates.`);
+        await FS.remove(dir, name);
+      };
+      let n = 0;
+      for (const t of await listTemplates()) { await move(old, t.file, t.file); n++; }
+      const word = await FS.getDir(old, 'word', false);
+      for (const e of word ? await FS.list(word) : []) {
+        if (e.kind !== 'file' || !/\.docx$/i.test(e.name) || e.name.startsWith('~$')) continue;
+        await move(word, e.name, e.name); n++;
+      }
+      return n;
+    });
   }
 
   /* ---------- Library (CaseVault-Data/library/<category>/...) ---------- */
@@ -2281,8 +2284,8 @@ const Vault = (() => {
     readCaseJSON, writeCaseJSON, saveDiscoveryFile, readDiscoveryFile, appendLog, readLogs, logFiles, deleteLogs,
     listChecks, newCheckName, readCheck, saveCheck, deleteCheck, readTextCache, writeTextCache,
     listDrafts, readDraft, newDraftSlug, saveDraft, deleteDraft, undeleteDraft, listDraftVersions, readDraftVersion, restoreDraftVersion,
-    listTemplates, readTemplate, saveTemplate, deleteTemplate, addStarterTemplates, purgeAll,
+    listTemplates, readTemplate, saveTemplate, deleteTemplate, adoptTemplates, purgeAll,
     readEmbedShard, writeEmbedShard, embedCacheSize, clearEmbedCache,
-    writeTemplateWord, readTemplateWord, templateWordName, listLibrary, readLibraryFile, saveLibraryFile, deleteLibraryFile, moveLibraryFile, readLibraryMeta, writeLibraryMeta, readLibraryText, writeLibraryText,
+    listLibrary, readLibraryFile, saveLibraryFile, deleteLibraryFile, moveLibraryFile, readLibraryMeta, writeLibraryMeta, readLibraryText, writeLibraryText,
   };
 })();

@@ -15,9 +15,9 @@ An offline, browser-based case file manager that stores everything on your own e
 
 The app detects the browser and picks the mode by itself. The data format on the SSD is identical in both.
 
-## What's New in v1.197
+## What's New in v1.198
 
-- The Narrative Helper opens in its own window and keeps working while you use the rest of CaseVault; its button says Begin.
+- Templates and the Library are one section: drop in finished Word or PDF documents (vehicle, house, electronic and person warrants, subpoenas, preservation letters, case summaries, reports, directives, other). Each one starts new reports and teaches Draft with AI.
 
 ## What CaseVault Does
 
@@ -45,7 +45,7 @@ The app detects the browser and picks the mode by itself. The data format on the
 **Also**
 - **Quick Links** (Reference, OSINT, LEO) in a panel that slides in from the right; **Reference** charts, codes and the narcotic street-value calculator
 - **Secure Locker**: passwords (arranged your way, with each entry's old passwords), covert aliases and accounts, and confidential files marked Active or Inactive, all encrypted on the SSD
-- **Settings** (gear on the home page): My Profile, letterhead, Library and templates, Quick links, mail, logs and backups
+- **Settings** (gear on the home page): My Profile, letterhead, Templates, Quick links, mail, logs and backups
 
 **Data safety**
 - Everything is saved on the SSD as you type, with a **Saved to SSD** indicator; changes wait and are written when a disconnected SSD comes back
@@ -60,7 +60,7 @@ The app detects the browser and picks the mode by itself. The data format on the
 
 Case management (cases, Missions, the Draft and its PDFs, Files, Discovery, backups) is ready for beta testing. These parts carry a **Beta** tag in the app and still need work:
 
-- **Templates** (Settings → Templates): placeholder filling is basic, and imported Word templates lose some layout
+- **Templates** (Settings → Templates): the file is kept as it was, but a report started from it keeps only headings, bold, lists and tables, and an unusual name from the old case can slip past the [CONFIRM: …] marks
 - **Consistency Checker** (Checks tab): expect false alarms on names and addresses; the AI layer is slow on a PC without a graphics card
 - **Document Anonymizer** (⋮ → Options → Dev Tools): unusual names and some addresses can slip through; check the result before sharing it
 - **Ask AI and Draft with AI** depend on the model installed; small models make mistakes, so read every answer
@@ -109,7 +109,7 @@ CaseVault-Data/
   archive/<case-id>/         archived cases, same layout (read-only in the app)
   shared/                    Mission folders and Other Files (not tied to a case)
   locker/                    the Secure Locker, encrypted: locker.json, data.bin, f-<id>.bin
-  templates/, library/       your report templates, and the examples the AI learns from
+  library/                   your templates: finished documents by kind, and the AI's directives
   chats/                     saved Ask AI conversations
   branding/logo.jpg          the letterhead logo
   backups/                   dated snapshots of vault.json
@@ -156,7 +156,7 @@ CaseVault-Data/
 | `js/theme.js` | Light / dark / automatic theme (loaded first, so the page never flashes) |
 | `js/icons.js`, `js/icons-data.js` | Icons as inline SVG (a subset of Bootstrap Icons, made by `scripts/make-icons.js`) |
 | `js/reference/ref-data.js`, `js/reference/reference.js`, `js/reference/ref-ui.js`, `js/reference/links.js` | Reference: the data (values, codes), the logic (calculator, search, AI text), the screens and the Quick links (Reference, OSINT, LEO) |
-| `js/library.js`, `js/library-ui.js` | The Library the AI learns from, and the writing behaviors (DEA-6 by default) |
+| `js/library.js`, `js/library-ui.js` | Templates (finished documents, which the AI also learns from) and the writing behaviors (DEA-6 by default) |
 | `js/ai/chat.js`, `js/ai/chat-ui.js` | Ask AI: the chat's messages and case material, and the floating chat box |
 | `js/timefield.js` | Time boxes: type a time or pick it and press Set time |
 | `js/options.js` | Menu → Options (zoom, brightness, Dev Tools "Make it fictitious") and Contact Dev |
@@ -175,11 +175,11 @@ CaseVault-Data/
 | `js/checker/checks-ui.js` | Checks tab, results, engine status and AI settings |
 | `js/checker/sheets.js` | Spreadsheets (.xlsx/.xls/.csv) for the preview and the checker |
 | `js/privacy.js` | Privacy screen: shortcut, cover, PIN hashing, idle timer |
-| `js/drafts/draft-core.js` | Draft file format, [CONFIRM: ...] placeholders, templates, starter templates |
+| `js/drafts/draft-core.js` | Draft file format, [CONFIRM: ...] placeholders |
 | `js/drafts/docx.js` | Markdown to .docx, with a tiny built-in zip writer |
 | `js/drafts/ghost.js` | Inline suggestion (ghost text) logic |
 | `js/drafts/copilot.js` | Local-AI calls for suggestions and Draft with AI |
-| `js/drafts/drafts-ui.js` | Drafts tab, editor, export, template settings |
+| `js/drafts/drafts-ui.js` | Drafts tab, editor, export |
 | `vendor/` | Bundled pdf.js, Tesseract.js, SheetJS and the Bootstrap Icons license (see `vendor/README.md` for versions, licenses and provenance) |
 | `tools/Start-CaseVault.bat` | Launcher for the CV-AI partition: starts the helper and Ollama |
 | `tools/casevault-helper/` | The Firefox helper (Windows PowerShell 5.1, 127.0.0.1 only). It also opens `.eml` mail drafts in Outlook, reports RAM and disk space for the memory indicator, copies and checks Back Up Everything onto another drive, and says whether each drive has BitLocker |

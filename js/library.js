@@ -1,26 +1,34 @@
-/* CaseVault — the Library the AI learns from, and its writing behaviors.
+/* CaseVault — Templates (your finished documents, and what the AI learns from) and the AI's writing behaviors.
  *
- * Library (CaseVault-Data\library on the SSD): your own sample documents and directives.
- *   Report examples   finished reports written the way you want (DEA-6, DEA-7, DEA-202…)
- *   Warrant examples  affidavits and warrants to copy the structure of
- *   Directives        policies and directives the AI must follow and may cite
- *   Other             anything else to keep at hand
- * Draft with AI sends the chosen examples as "write like this" (never as facts) and the chosen
- * directives as rules, to the local AI only.
+ * v1.198: Templates and the Library are one thing. Drop a finished Word or PDF document in once; it is
+ * kept as it is in CaseVault-Data\library on the SSD, in a folder for its kind: the four warrants,
+ * subpoenas, preservation letters, case summaries, reports, directives and other. The same file
+ *   - starts a new report (New Report → Template, or Use), with the old case's names and numbers marked
+ *     [CONFIRM: …]
+ *   - shows Draft with AI how to write ("write like this", never as facts). Directives are rules.
  *
  * Writing behaviors: the instruction prompt for how the AI writes (DEA-6 style by default). The
- * built-in ones can be edited, and you can add your own, in Vault → AI writing behavior.
+ * built-in ones can be edited, and you can add your own, in Settings → AI writing behavior.
  *
  * Plain logic, no DOM: the tests run it under Node.
  */
 'use strict';
 
 (function (root) {
+  // type: the document type of everything in that folder (else it is guessed from the file's name).
+  // legacy: shown only while it still holds files from before v1.198.
   const CATEGORIES = [
-    { key: 'examples', folder: 'Report examples', label: 'Report Examples', role: 'example', icon: 'journal-bookmark', hint: 'Finished reports written the way you want: DEA-6, DEA-7, DEA-202, supplementary reports.' },
-    { key: 'warrants', folder: 'Warrant examples', label: 'Warrant Examples', role: 'example', icon: 'file-earmark-ruled', hint: 'Search and arrest warrants and affidavits to follow.' },
-    { key: 'directives', folder: 'Directives', label: 'Directives', role: 'directive', icon: 'bookshelf', hint: 'Policies and directives the AI must follow and can cite.' },
-    { key: 'other', folder: 'Other', label: 'Other', role: 'example', icon: 'folder', hint: 'Anything else to keep at hand.' },
+    { key: 'vehicle', folder: 'Vehicle Warrant', label: 'Vehicle Warrant', role: 'example', type: 'warrant', hint: 'Finished search warrants for a vehicle.' },
+    { key: 'house', folder: 'House Warrant', label: 'House Warrant', role: 'example', type: 'warrant', hint: 'Finished search warrants for a house, apartment or other place.' },
+    { key: 'electronic', folder: 'Electronic Warrant', label: 'Electronic Warrant', role: 'example', type: 'warrant', hint: 'Finished warrants for phones, accounts, location data and other devices.' },
+    { key: 'person', folder: 'Person Warrant', label: 'Person Warrant', role: 'example', type: 'warrant', hint: 'Finished warrants for a person: search, DNA or arrest.' },
+    { key: 'subpoena', folder: 'Subpoena', label: 'Subpoena', role: 'example', type: 'subpoena', hint: 'Finished subpoenas.' },
+    { key: 'preservation', folder: 'Preservation Letter', label: 'Preservation Letter', role: 'example', type: 'preservation', hint: 'Finished preservation letters.' },
+    { key: 'summary', folder: 'Case Summary', label: 'Case Summary', role: 'example', type: 'summary', hint: 'Finished case summaries.' },
+    { key: 'examples', folder: 'Report examples', label: 'Reports', role: 'example', hint: 'Finished reports written the way you want: DEA-6, DEA-7, DEA-202, supplementary reports.' },
+    { key: 'directives', folder: 'Directives', label: 'Directives', role: 'directive', hint: 'Policies and directives the AI must follow and can cite.' },
+    { key: 'other', folder: 'Other', label: 'Other', role: 'example', hint: 'Anything else.' },
+    { key: 'warrants', folder: 'Warrant examples', label: 'Warrants Not Sorted Yet', role: 'example', legacy: true, hint: 'Warrants added before v1.198. Choose the kind on each one to move it.' },
   ];
   const category = (key) => CATEGORIES.find((c) => c.key === key) || null;
   const categoryOfFolder = (folder) => CATEGORIES.find((c) => c.folder === folder) || null;
@@ -28,7 +36,7 @@
   // Which document a sample is an example of (matches the draft's document type).
   const DOC_TYPES = [
     ['any', 'Any Document'], ['dea6', 'DEA Style'], ['dea7', 'DEA 7'], ['dea7a', 'DEA 7a'], ['dea202', 'DEA 202'],
-    ['affidavit', 'Affidavit'], ['warrant', 'Warrant'], ['summary', 'Case Summary'], ['subpoena', 'Subpoena'], ['memo', 'Memo'], ['complaint', 'Criminal Complaint'],
+    ['affidavit', 'Affidavit'], ['warrant', 'Warrant'], ['summary', 'Case Summary'], ['subpoena', 'Subpoena'], ['memo', 'Memo'], ['complaint', 'Criminal Complaint'], ['preservation', 'Preservation Letter'],
   ];
 
   /** Best guess of what a sample file is, from its name. */
@@ -38,6 +46,7 @@
     if (/dea[\s-]?7a\b|non[\s-]?drug/.test(n)) return 'dea7a';
     if (/dea[\s-]?7\b|drug (evidence|property|exhibit)/.test(n)) return 'dea7';
     if (/dea[\s-]?202\b|personal history/.test(n)) return 'dea202';
+    if (/preserv/.test(n)) return 'preservation';
     if (/affidavit|affiant|probable cause/.test(n)) return 'affidavit';
     if (/warrant/.test(n)) return 'warrant';
     if (/subpoena/.test(n)) return 'subpoena';
@@ -48,11 +57,41 @@
   }
 
   /**
+   * v1.198: the folder a dropped file belongs in, from its name (a category key), or null when the
+   * name doesn't say. "SW iPhone 12.pdf" -> electronic, "2019 Honda search warrant.docx" -> null.
+   */
+  function guessCategory(name) {
+    const n = ` ${String(name || '').toLowerCase().replace(/\.[a-z0-9]{1,5}$/, '').replace(/[^a-z0-9]+/g, ' ')} `;
+    const has = (re) => re.test(n);
+    if (has(/ (directive|policy|policies|general order|special order)s? /)) return 'directives';
+    if (has(/ preserv| 2703 ?f /)) return 'preservation';
+    if (has(/ subpoenas? /)) return 'subpoena';
+    if (has(/ (warrants?|affidavits?|sw|search) /)) {
+      if (has(/ (phones?|cell\w*|iphones?|androids?|devices?|electronics?|digital|computers?|laptops?|tablets?|ipads?|facebook|instagram|snapchat|whatsapp|tiktok|google|icloud|accounts?|social media|emails?|pings?|towers?|imei|geofence) /)) return 'electronic';
+      if (has(/ (vehicles?|cars?|trucks?|autos?|automobiles?|suvs?|vans?|motorcycles?) /)) return 'vehicle';
+      if (has(/ gps /)) return 'electronic';
+      if (has(/ (houses?|homes?|residences?|residential|apartments?|apts?|premises?|dwellings?|garages?|storage) /)) return 'house';
+      if (has(/ (persons?|arrests?|body|dna|buccal|swabs?) /)) return 'person';
+      return null;
+    }
+    if (has(/ case summar(y|ies) | summar(y|ies) /)) return 'summary';
+    if (has(/ dea ?(6|7a?|202) | reports? | roi | supplement\w* /)) return 'examples';
+    return null;
+  }
+  /** The document type of a file in a folder: the folder's own, else a guess from the name. */
+  const docTypeFor = (key, name) => (category(key) || {}).type || guessDocType(name);
+  /** The report type (CVDraft.DOC_TYPES) to give a new report made from a file of this type. */
+  const reportTypeOf = (docType) => (docType === 'warrant' ? 'affidavit' : ['any', 'preservation'].includes(docType) || !docType ? 'other' : docType);
+
+  /**
    * The library items the AI should use for a draft: examples of this document type (then any-type
    * ones), and directives marked "always". items: [{ path, name, category, docType, always }].
    */
-  function pickForDraft(items, docType, max = 3) {
-    const examples = items.filter((i) => (category(i.category) || {}).role === 'example');
+  // v1.198: kind (a WARRANT_TYPES key): a warrant of the same kind comes first.
+  const KIND_FOLDER = { residence: 'house', anticipatory: 'house', vehicle: 'vehicle', gps: 'vehicle', phone: 'electronic', pen: 'electronic', person: 'person', arrest: 'person' };
+  function pickForDraft(items, docType, max = 3, kind = '') {
+    const first = (i) => (KIND_FOLDER[kind] && i.category === KIND_FOLDER[kind] ? 0 : 1);
+    const examples = items.filter((i) => (category(i.category) || {}).role === 'example').sort((a, b) => first(a) - first(b));
     const exact = examples.filter((i) => i.docType === docType);
     const any = examples.filter((i) => !i.docType || i.docType === 'any');
     const alsoAffidavit = docType === 'affidavit' ? examples.filter((i) => i.docType === 'warrant') : docType === 'warrant' ? examples.filter((i) => i.docType === 'affidavit') : [];
@@ -167,7 +206,7 @@
     return list.map((x) => `### ${String(x.title || 'Paragraph').trim()}\n${String(x.text).trim()}`).join('\n\n');
   }
 
-  const api = { WARRANT_TYPES, warrantType, typesFor, elementCheck, bankText, CATEGORIES, category, categoryOfFolder, DOC_TYPES, guessDocType, pickForDraft, BUILTIN_BEHAVIORS, behaviorsOf, defaultBehaviorId, behaviorById };
+  const api = { WARRANT_TYPES, warrantType, typesFor, elementCheck, bankText, CATEGORIES, category, categoryOfFolder, DOC_TYPES, guessDocType, guessCategory, docTypeFor, reportTypeOf, pickForDraft, BUILTIN_BEHAVIORS, behaviorsOf, defaultBehaviorId, behaviorById };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else root.CVLibrary = api;
 })(this);

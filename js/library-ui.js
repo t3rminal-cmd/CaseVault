@@ -1,5 +1,5 @@
-/* CaseVault — Library and AI writing behavior, in the Vault panel, and the Library part of
- * Draft with AI. See js/library.js for what they are.
+/* CaseVault — Templates (with the Library since v1.198) and AI writing behavior in Settings, the text
+ * of a template for a new report, and the examples for Draft with AI. See js/library.js.
  */
 'use strict';
 
@@ -10,11 +10,14 @@
 
   /** Library files with their settings: [{ path, folder, name, size, modified, category, docType, always }]. */
   async function items() {
+    // v1.198: templates kept the old way (templates\\*.md) join the folders here.
+    await Vault.adoptTemplates((name) => L().category(L().guessCategory(name) || 'other').folder)
+      .catch((err) => { if (FS.isDisconnectError(err) && err.name !== 'NotFoundError') throw err; console.warn('Could not move the old templates', err); });
     const [files, meta] = await Promise.all([Vault.listLibrary(), Vault.readLibraryMeta()]);
     return files.map((f) => {
       const cat = L().categoryOfFolder(f.folder);
       const m = meta.items[f.path] || {};
-      return { ...f, category: cat ? cat.key : 'other', docType: m.docType || L().guessDocType(f.name), always: !!m.always };
+      return { ...f, category: cat ? cat.key : 'other', docType: (cat && cat.type) || m.docType || L().guessDocType(f.name), always: !!m.always };
     });
   }
 
@@ -33,7 +36,23 @@
     const subjects = cases.map((c) => String(c.subject || '').trim()).filter((v) => v.length >= 3).map((value) => ({ value, type: 'known' }));
     return [...root.CVPii.knownTerms({ caseObj, affiant: s.affiant, watchlist: s.piiWatchlist || [], caseIndex: cases }), ...subjects];
   }
-  const scrubScan = (text, caseObj = null) => root.CVPii.scan(text, { known: knownFor(caseObj) });
+  /** v1.198: in two passes. A name is often recognized only once ("Suspect John Doe"), so each one found
+   * is then looked for everywhere, also as "Doe, John" and "Doe" alone. */
+  const plainName = (v) => {
+    const [a, b] = v.replace(/\s+/g, ' ').split(',').map((x) => x.trim());
+    return !b || a.includes(' ') ? a : `${b.split(' ')[0]} ${a}`; // "Pat Roe, Star" -> "Pat Roe"; "DOE, John M" -> "John DOE"
+  };
+  // scan() looks for a surname alone from four letters up; here from three (Doe, Roe, Lee), but not
+  // the ones that are everyday words.
+  const shortSurname = (v) => { const last = v.split(' ').pop(); return /^[a-z]{3}$/i.test(last) && !/^(may|day|way|man|men|law|key|car|gun|sun|son|new|old|two|one|low|bow|red|fox|the|and|for|was|had|his|her)$/i.test(last) ? [{ value: last, type: 'person' }] : []; };
+  const namesIn = (text, known) => [...new Set(root.CVPii.scan(text, { known }).filter((f) => f.type === 'person').map((f) => plainName(f.value)))]
+    .flatMap((value) => [{ value, type: 'person' }, ...shortSurname(value)]);
+  const termsFor = (text, caseObj = null) => {
+    const known = knownFor(caseObj);
+    const short = known.filter((k) => k.type === 'known' && /^[A-Za-z'-]+(?: [A-Za-z.'-]+){1,3}$/.test(k.value)).flatMap((k) => shortSurname(k.value));
+    return [...known, ...short, ...namesIn(String(text || ''), known)];
+  };
+  const scrubScan = (text, caseObj = null) => root.CVPii.scan(text, { known: termsFor(text, caseObj) });
   /** The findings as a short list: "Name: DOE, John", at most 12, then "and N more". */
   function findingsList(findings) {
     const { h } = ui;
@@ -42,33 +61,113 @@
     return h('ul', { class: 'scrub-list' }, ...rows.slice(0, 12).map((f) => h('li', {}, h('span', { class: 'scrub-type' }, f.label), ' ', h('span', { class: 'scrub-value' }, f.value))),
       rows.length > 12 ? h('li', { class: 'muted' }, `and ${rows.length - 12} more`) : null);
   }
-  /** The example folder for a document type: warrants and affidavits apart from reports. */
-  const folderFor = (docType) => (['affidavit', 'warrant'].includes(docType) ? 'warrants' : 'examples');
 
-  /** v1.149: Use as AI Example (a report's Export menu): the report's text with names, numbers and
-   * addresses swapped for placeholders ([NAME_1]…), saved in the Library as an example. */
+  /** The folders a file can go in, as <option>s (an old folder only for a file still in it). */
+  const folderOptions = (selected, role = null) => L().CATEGORIES.filter((c) => c.key === selected || (!c.legacy && (!role || c.role === role)))
+    .map((c) => ui.h('option', { value: c.key, selected: c.key === selected }, c.label));
+
+  /** Text (a report) saved as a Word file in one of the folders. -> its path. */
+  async function saveAsWord(key, name, text, docType) {
+    const file = `${FS.safeName(String(name || 'Template').replace(/\.(docx|md|txt)$/i, ''))}.docx`;
+    const path = await ui.Save.track('library', () => Vault.saveLibraryFile(L().category(key).folder, file, new File([CVDocx.buildDocx(text, { title: name })], file)));
+    await setMeta(path, { docType: docType || L().docTypeFor(key, name), always: false });
+    return path;
+  }
+
+  /** Save as Template (a report's Export menu): the report as a Word file, with names, numbers and
+   * addresses swapped for placeholders ([NAME_1]…). v1.198: this was two buttons, Save Template and
+   * Use as AI Example; a template is both now. */
   async function addFromReport(caseObj, title, text, type) {
     const { h } = ui;
     const findings = scrubScan(text, caseObj);
     const { text: clean, replaced } = root.CVPii.redact(text, findings);
-    const guess = L().DOC_TYPES.some(([k]) => k === type) ? type : L().guessDocType(`${title} ${type}`);
-    const docSel = h('select', { 'aria-label': 'Example of' }, L().DOC_TYPES.map(([k, label]) => h('option', { value: k, selected: k === guess }, label)));
+    const docType = L().DOC_TYPES.some(([k]) => k === type) ? type : L().guessDocType(`${title} ${type}`);
+    const byType = { subpoena: 'subpoena', summary: 'summary' }[type];
+    const guess = L().guessCategory(type === 'affidavit' ? `${title} warrant` : title) || byType || (['affidavit', 'other'].includes(type) ? 'other' : 'examples');
+    const kindSel = h('select', { 'aria-label': 'Kind' }, folderOptions(guess, 'example'));
+    const nameIn = h('input', { type: 'text', maxlength: 80, value: title || 'Report', 'aria-label': 'Name' });
     const pre = h('textarea', { class: 'scrub-preview', rows: 10, readonly: true }); pre.value = clean;
     const ok = await ui.openDialog((close) => h('form', { class: 'scrub-form', onsubmit: (e) => { e.preventDefault(); close(true); } },
-      h('h2', { icon: 'journal-bookmark' }, 'Use as AI Example'),
-      h('p', { class: 'muted small' }, replaced ? `${replaced} name${replaced === 1 ? '' : 's'}, number${replaced === 1 ? '' : 's'} or address${replaced === 1 ? '' : 'es'} were swapped for placeholders like [NAME_1], so the AI learns the wording, not the people. Read it before saving: unusual names can slip through.` : 'Nothing that looks like a name, number or address was found. Read it before saving: unusual names can slip through.'),
+      h('h2', { icon: 'bookmark-plus' }, 'Save as Template'),
+      h('p', { class: 'muted small' }, replaced ? `${replaced} name${replaced === 1 ? '' : 's'}, number${replaced === 1 ? '' : 's'} or address${replaced === 1 ? '' : 'es'} were swapped for placeholders like [NAME_1]. Read it before saving: unusual names can slip through.` : 'Nothing that looks like a name, number or address was found. Read it before saving: unusual names can slip through.'),
       replaced ? findingsList(findings) : null,
-      ui.field('Example Of', docSel), pre,
-      CVKit.cancelRow(h, () => close(false), h('button', { class: 'btn primary', type: 'submit', icon: 'journal-bookmark' }, 'Save Example'))));
+      ui.field('Name', nameIn), ui.field('Kind', kindSel), pre,
+      CVKit.cancelRow(h, () => close(false), h('button', { class: 'btn primary', type: 'submit', icon: 'bookmark-plus' }, 'Save Template'))));
     if (!ok) return false;
-    const cat = L().category(folderFor(docSel.value));
-    const name = `${FS.safeName(title || 'Report')} (example).md`;
     try {
-      const path = await ui.Save.track('library', () => Vault.saveLibraryFile(cat.folder, name, new File([pre.value], name, { type: 'text/markdown' })));
-      await setMeta(path, { docType: docSel.value, always: false });
-      ui.toast(`Saved in Settings → Library → ${cat.label}.`, 'success', 4000);
+      await saveAsWord(kindSel.value, nameIn.value.trim() || title, pre.value, docType);
+      ui.toast(`Saved in Settings → Templates → ${L().category(kindSel.value).label}.`, 'success', 4000);
       return true;
     } catch { return false; }
+  }
+
+  /* ---------- v1.198: a finished document as the start of a new one ---------- */
+
+  const TAG_WORDS = { NAME: 'name', CASENO: 'case number', PHONE: 'phone', EMAIL: 'email', ADDRESS: 'address', PLATE: 'plate', VIN: 'VIN', IP: 'IP address', SSN: 'SSN', CARD: 'card number', ACCOUNT: 'account number', DOB: 'date of birth', ID: 'ID number', PASSPORT: 'passport number' };
+  /**
+   * The old case's names, numbers and addresses become [CONFIRM: name 1], [CONFIRM: address 2]…
+   * (the same one each time), so none is carried into the new document by mistake. Your own details
+   * (My Profile), {{placeholders}} and [CONFIRM: …] stay. -> { text, replaced }
+   */
+  function blankOut(text) {
+    const me = Object.values((Vault.data && Vault.data.settings.affiant) || {}).map((v) => String(v || '').trim().toLowerCase()).filter((v) => v.length >= 3);
+    const mine = (f) => me.some((v) => ` ${v.replace(/[.,]/g, '')} `.includes(` ${f.value.trim().toLowerCase().replace(/[.,]/g, '')} `));
+    const map = {};
+    let replaced = 0;
+    const known = termsFor(text);
+    const out = String(text || '').split(/(\{\{[^{}]*\}\}|\[CONFIRM:[^\]]*\])/).map((part, i) => {
+      if (i % 2) return part;
+      const r = root.CVPii.redact(part, root.CVPii.scan(part, { known }).filter((f) => !mine(f)), { map });
+      replaced += r.replaced;
+      return r.text;
+    }).join('');
+    return { text: out.replace(/\[([A-Z]+)_(\d+)\]/g, (all, tag, n) => (TAG_WORDS[tag] ? `[CONFIRM: ${TAG_WORDS[tag]} ${n}]` : all)), replaced };
+  }
+
+  /** A file's text with its headings, bold, lists and tables (Word), or as it reads (PDF). */
+  async function formattedText(path) {
+    const file = await Vault.readLibraryFile(path);
+    if (!file) throw new Error('that template is not there any more');
+    if (!/\.docx$/i.test(file.name)) return textOf(path);
+    const buf = await file.arrayBuffer();
+    const xml = await CVExtract.unzipEntry(buf, 'word/document.xml');
+    if (!xml) throw new Error('it has no document body');
+    const numbering = await CVExtract.unzipEntry(buf, 'word/numbering.xml').catch(() => null);
+    return CVDocxView.toTemplate(CVDocxView.parse(xml, numbering || ''));
+  }
+
+  /** The text a new report starts with: the template with the old case's details marked to fill, and
+   * any {{placeholders}} in it filled from this case. -> { text, replaced } */
+  async function templateText(path, caseObj) {
+    const raw = await formattedText(path);
+    if (!raw.trim()) throw new Error('no text was found in it. If it is a scan, save it from Word or a searchable PDF');
+    // A form with {{placeholders}} made in CaseVault before v1.198 has no case in it.
+    const form = /\.md$/i.test(path) && /\{\{[^{}]+\}\}/.test(raw);
+    const { text, replaced } = form ? { text: raw, replaced: 0 } : blankOut(raw);
+    return { replaced, text: CVDraft.fillTemplate(text, CVDraft.templateContext(caseObj, new Date(), Vault.data.settings.affiant, await CVClosingUI.templateExtra(caseObj))) };
+  }
+
+  const hasPlaceholders = async (path) => /\{\{\s*arrest\./i.test(await formattedText(path).catch(() => ''));
+
+  /** What can start a report: everything but the directives. */
+  const READABLE = /\.(docx|pdf|md|txt)$/i;
+  async function templates() {
+    return (await items()).filter((i) => i.category !== 'directives' && READABLE.test(i.name));
+  }
+  const titleOf = (name) => String(name).replace(/\.[^.]+$/, '');
+  /** The templates as <optgroup>s by kind, for a <select>. */
+  const templateOptions = (list, selected = '') => L().CATEGORIES.map((c) => [c, list.filter((i) => i.category === c.key)]).filter(([, l]) => l.length)
+    .map(([c, l]) => ui.h('optgroup', { label: c.label }, l.map((i) => ui.h('option', { value: i.path, selected: i.path === selected }, titleOf(i.name)))));
+
+  /** A new report in a case from a template. -> its slug */
+  async function startReport(caseId, item, { title = '', type = '' } = {}) {
+    const caseObj = await Vault.getCase(caseId);
+    const { text, replaced } = await templateText(item.path, caseObj);
+    const name = title || titleOf(item.name);
+    const slug = await Vault.newDraftSlug(caseId, name);
+    await ui.Save.track(`draft:${caseId}:${slug}`, () => Vault.saveDraft(caseId, slug, { title: name, type: type || L().reportTypeOf(item.docType), ai: false, created: new Date().toISOString(), template: item.path }, text));
+    if (replaced) ui.toast(`${replaced} name${replaced === 1 ? '' : 's'}, number${replaced === 1 ? '' : 's'} and address${replaced === 1 ? '' : 'es'} from the old case are marked [CONFIRM: …]. An unusual name can slip through, and dates, amounts and facts are still the old case's: go through all of it.`, 'info', 15000);
+    return slug;
   }
 
   /** The file's text, read once and kept in library/.cache on the SSD. */
@@ -209,84 +308,82 @@
       h('div', { class: 'row' }, add));
   }
 
-  /* ---------------- Vault → Library ---------------- */
+  /* ---------------- Settings → Templates ---------------- */
+
+  let showType = '';
+  const openFolders = new Set(); // stay open when Settings is drawn again
 
   function librarySection() {
     const { h, toast, Save } = ui;
-    const box = h('div', { class: 'library-list' }, h('p', { class: 'muted small' }, 'Reading the library…'));
-    const target = h('select', { 'aria-label': 'Add to' }, L().CATEGORIES.map((c) => h('option', { value: c.key }, c.label)));
-    const input = h('input', { type: 'file', multiple: true, hidden: true, accept: '.pdf,.docx,.txt,.md,.xlsx,.csv,.jpg,.jpeg,.png' });
-    const folderInput = h('input', { type: 'file', multiple: true, hidden: true, webkitdirectory: true });
+    // A box opened from Settings takes its place; Settings opens again at Templates after it.
+    const inSettings = () => !!document.querySelector('#dialog[open] .vault-panel');
+    const backTo = (was) => { if (was && ui.showVaultPanel) ui.showVaultPanel('library'); };
+    const box = h('div', { class: 'library-list' }, h('p', { class: 'muted small' }, 'Reading your templates…'));
+    const input = h('input', { type: 'file', multiple: true, hidden: true, accept: '.docx,.pdf' });
+    let into = null; // the folder Add was clicked on; null: sorted by name
 
-    async function add(files) {
-      const cat = L().category(target.value);
-      const list = files.filter((f) => !f.name.startsWith('.'));
-      if (!list.length) return;
-      // v1.149: look in each file for real names, numbers and addresses before it goes in.
-      const checking = toast(`Checking ${list.length} file${list.length === 1 ? '' : 's'} for names and numbers…`, 'info', 600000);
-      const flagged = new Map();
-      for (const f of list) {
-        try {
-          const text = /\.(md|txt)$/i.test(f.name) ? await f.text() : ((await CVExtract.extract(f, f.name)).paragraphs || []).map((p) => p.text).join('\n\n');
-          const found = text.trim() ? scrubScan(text) : [];
-          if (found.length) flagged.set(f, { text, found });
-        } catch { /* unreadable: added as it is */ }
-      }
-      checking.remove();
-      let mode = 'asis';
-      if (flagged.size) {
-        mode = await ui.openDialog((close) => h('div', { class: 'scrub-form' },
-          h('h2', { icon: 'exclamation-triangle-fill' }, 'Real Names Found'),
-          h('p', { class: 'small' }, `${flagged.size} of ${list.length} file${list.length === 1 ? '' : 's'} have what look like real names, phone numbers, addresses or case numbers. A small AI can copy them into a new draft. Save an anonymized copy instead (the text with [NAME_1]-style placeholders, as a text file), or keep the files as they are.`),
-          ...[...flagged.entries()].map(([f, x]) => h('div', { class: 'scrub-file' }, h('strong', {}, f.name), findingsList(x.found))),
-          h('div', { class: 'dialog-actions' },
-            h('button', { class: 'btn', type: 'button', onclick: () => close(null) }, 'Cancel'),
-            h('button', { class: 'btn', type: 'button', onclick: () => close('asis') }, 'Keep As They Are'),
-            h('button', { class: 'btn primary', type: 'button', icon: 'shield-lock-fill', onclick: () => close('clean') }, 'Save Anonymized Copies'))));
-        if (!mode) return;
-      }
-      const note = toast(`Copying ${list.length} file${list.length === 1 ? '' : 's'} into the Library…`, 'info', 600000);
-      let n = 0;
+    /** Why a file can't be a template, or ''. Looks inside: a renamed .doc isn't a .docx. */
+    async function problemWith(f) {
+      if (/\.doc$/i.test(f.name)) return 'is an old Word file (.doc). Open it in Word and use Save As → Word Document (.docx)';
+      if (!/\.(docx|pdf)$/i.test(f.name)) return 'is not a Word (.docx) or PDF file';
+      let head;
+      try { head = new TextDecoder('latin1').decode(await f.slice(0, 1024).arrayBuffer()); } catch { return 'could not be read (is it a folder?)'; }
+      if (/\.pdf$/i.test(f.name) ? !head.includes('%PDF-') : !head.startsWith('PK')) return 'could not be read: it is damaged, protected with a password, or not really that type';
+      return '';
+    }
+
+    // Kept exactly as it is. The names found in it are swapped for placeholders each time it is read for Draft with AI or Ask AI (texts(), relevantFor()).
+    async function add(files, key = null) {
+      const good = []; const bad = [];
+      for (const f of files) { const why = await problemWith(f); if (why) bad.push(`${f.name} ${why}.`); else good.push(f); }
+      if (bad.length) toast(`Not added: ${bad.slice(0, 3).join(' ')}${bad.length > 3 ? ` And ${bad.length - 3} more.` : ''}`, 'error', 12000);
+      if (!good.length) return;
+      const note = toast(`Copying ${good.length} file${good.length === 1 ? '' : 's'} to the SSD…`, 'info', 600000);
+      const went = new Map(); let unsure = 0;
       try {
-        for (const f of list) {
-          const x = mode === 'clean' ? flagged.get(f) : null;
-          const name = x ? `${f.name.replace(/\.[^.]+$/, '')} (anonymized).md` : f.name;
-          const data = x ? new File([root.CVPii.redact(x.text, x.found).text], name, { type: 'text/markdown' }) : f;
-          const path = await Save.track('library', () => Vault.saveLibraryFile(cat.folder, name, data));
-          await setMeta(path, { docType: L().guessDocType(f.name), always: cat.key === 'directives' });
-          n++;
+        for (const f of good) {
+          const guess = key || L().guessCategory(f.name);
+          if (!guess) unsure++;
+          const cat = L().category(guess || 'other');
+          const path = await Save.track('library', () => Vault.saveLibraryFile(cat.folder, f.name, f));
+          await setMeta(path, { docType: L().docTypeFor(cat.key, f.name), always: cat.key === 'directives' });
+          went.set(cat.label, (went.get(cat.label) || 0) + 1);
+          openFolders.add(cat.key);
         }
-        toast(`${n} file${n === 1 ? '' : 's'} added to ${cat.label}.`, 'success');
       } catch { /* reported by Save */ } finally { note.remove(); }
+      if (went.size) toast(`Added to ${[...went].map(([label, n]) => (n > 1 ? `${label} (${n})` : label)).join(', ')}.${unsure ? ` The name of ${unsure === 1 ? 'one' : unsure} didn't say what kind it is: choose it in Other.` : ''}`, unsure ? 'info' : 'success', unsure ? 9000 : 4000);
       draw();
     }
-    input.addEventListener('change', () => { const f = [...input.files]; input.value = ''; add(f); });
-    folderInput.addEventListener('change', () => { const f = [...folderInput.files]; folderInput.value = ''; add(f); });
+    const choose = (key) => { into = key; input.click(); };
+    input.addEventListener('change', () => { const f = [...input.files]; input.value = ''; add(f, into); });
 
-    // v1.188: the Library as folders (one per part, opened and closed by its name), and the
-    // examples by document type as one list that also narrows the folders to that type.
-    let showType = '';
-    const openFolders = new Set();
+    const drop = h('div', { class: 'dropzone tpl-drop', tabindex: '0', role: 'button', 'aria-label': 'Add templates: drop finished Word or PDF documents, or press Enter to choose them', onclick: () => choose(null) },
+      h('strong', {}, 'Drop finished documents here'), ' (Word or PDF) or ', h('span', { class: 'link' }, 'choose them'),
+      h('span', { class: 'muted small block' }, 'Sorted by file name, for example "House Warrant - Example St.docx". Or drop a file on its folder below.'));
+    drop.addEventListener('keydown', (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); choose(null); } });
+
+    // One list of folders; the type list narrows them to what Draft with AI has of a document type.
     async function draw() {
       let list = [];
       try { list = await items(); } catch (err) { if (FS.isDisconnectError(err)) return ui.onDriveLost(); }
-      // v1.149: which document types Draft with AI has examples for, and which have none.
       const examples = list.filter((i) => (L().category(i.category) || {}).role === 'example');
       const cover = L().DOC_TYPES.filter(([k]) => k !== 'any').map(([k, label]) => [k, label, examples.filter((i) => i.docType === k).length]);
-      const typeSel = h('select', { class: 'lib-type-filter', 'aria-label': 'Examples Draft with AI can use', title: 'How many examples Draft with AI has of each document type. Choose one to show only those.' },
+      const typeSel = h('select', { class: 'lib-type-filter', 'aria-label': 'Show', title: 'How many examples Draft with AI has of each document type. Choose one to show only those.' },
         h('option', { value: '' }, `All Types (${list.length} file${list.length === 1 ? '' : 's'})`),
         ...cover.map(([k, label, n]) => h('option', { value: k, selected: k === showType }, `${label}: ${n ? `${n} example${n === 1 ? '' : 's'}` : 'none yet'}`)));
-      typeSel.addEventListener('change', () => { showType = typeSel.value; if (showType) for (const c of L().CATEGORIES) if (c.role === 'example') openFolders.add(c.key); draw(); });
-      const coverage = h('div', { class: 'lib-coverage' }, ui.field('Examples Draft with AI Can Use', typeSel));
-      box.replaceChildren(coverage, ...L().CATEGORIES.map((cat) => {
-        const rows = list.filter((i) => i.category === cat.key && (!showType || i.docType === showType));
+      typeSel.addEventListener('change', () => { showType = typeSel.value; if (showType) for (const i of examples) if (i.docType === showType) openFolders.add(i.category); draw(); });
+      box.replaceChildren(h('div', { class: 'lib-coverage' }, ui.field('Show', typeSel)), ...L().CATEGORIES.map((cat) => {
+        const rows = list.filter((i) => i.category === cat.key && (!showType || (cat.role === 'example' && i.docType === showType)));
+        if (!rows.length && (cat.legacy || showType)) return '';
         const open = openFolders.has(cat.key);
-        return h('div', { class: `lib-group lib-folder${open ? ' open' : ''}` },
-          h('button', { class: 'lib-folder-head', type: 'button', 'aria-expanded': String(open), title: cat.hint, onclick: () => { if (open) openFolders.delete(cat.key); else openFolders.add(cat.key); draw(); } },
-            ui.icon(open ? 'folder2-open' : 'folder'), h('span', { class: 'lib-folder-name' }, cat.label), h('span', { class: 'muted small' }, `${rows.length} file${rows.length === 1 ? '' : 's'}`),
-            h('span', { class: 'lib-folder-caret', 'aria-hidden': 'true' }, open ? '▾' : '▸')),
-          !open ? '' : rows.length ? h('ul', { class: 'lib-rows' }, rows.map((it) => row(it, cat))) : h('p', { class: 'muted small lib-empty' }, showType ? 'None of this type here.' : cat.hint));
-      }));
+        return h('div', { class: `lib-group lib-folder${open ? ' open' : ''}`, 'data-kind': cat.key },
+          h('div', { class: 'lib-folder-bar' },
+            h('button', { class: 'lib-folder-head', type: 'button', 'aria-expanded': String(open), title: cat.hint, onclick: () => { if (open) openFolders.delete(cat.key); else openFolders.add(cat.key); draw(); } },
+              ui.icon(open ? 'folder2-open' : 'folder'), h('span', { class: 'lib-folder-name' }, cat.label), h('span', { class: 'muted small' }, `${rows.length} file${rows.length === 1 ? '' : 's'}`),
+              h('span', { class: 'lib-folder-caret', 'aria-hidden': 'true' }, open ? '▾' : '▸')),
+            cat.legacy ? null : h('button', { class: 'btn small ghost lib-folder-add', type: 'button', icon: 'plus-lg', title: `Add a Word or PDF file to ${cat.label}`, onclick: () => choose(cat.key) }, 'Add')),
+          !open ? '' : rows.length ? h('ul', { class: 'lib-rows' }, rows.map((it) => row(it, cat))) : h('p', { class: 'muted small lib-empty' }, cat.hint));
+      }).filter(Boolean));
     }
     const fileIcon = (name) => (/\.pdf$/i.test(name) ? 'file-earmark-pdf' : /\.docx?$/i.test(name) ? 'file-earmark-word' : /\.(xlsx|csv)$/i.test(name) ? 'file-earmark-spreadsheet' : /\.(jpe?g|png)$/i.test(name) ? 'file-earmark-image' : 'file-earmark-text');
 
@@ -296,52 +393,96 @@
       type.addEventListener('change', () => setMeta(it.path, { docType: type.value }).catch(() => {}));
       const always = h('input', { type: 'checkbox', checked: it.always });
       always.addEventListener('change', () => setMeta(it.path, { always: always.checked }).catch(() => {}));
-      const move = h('select', { class: 'lib-move', 'aria-label': `Move ${it.name}`, title: 'Move to another part of the Library' },
-        L().CATEGORIES.map((c) => h('option', { value: c.key, selected: c.key === cat.key }, c.label)));
+      const move = h('select', { class: 'lib-move', 'aria-label': `Kind of ${it.name}`, title: 'What kind it is. Choose another to move it there.' }, folderOptions(cat.key));
       move.addEventListener('change', async () => {
         try {
           const to = await Save.track('library', () => Vault.moveLibraryFile(it.path, L().category(move.value).folder));
           await setMeta(to, { docType: it.docType, always: move.value === 'directives' ? true : it.always });
+          openFolders.add(move.value);
           draw();
         } catch { /* reported */ }
       });
+      const icon = (name, title, label, onclick, cls = '') => h('button', { class: `icon-btn ${cls}`, type: 'button', title, onclick }, ui.icon(name), h('span', { class: 'sr-only' }, label));
       return h('li', { class: 'lib-row' },
         h('button', { class: 'lib-name lib-open', type: 'button', title: `Open ${it.name} as it was saved`, onclick: () => view(it) }, ui.icon(fileIcon(it.name)), h('span', {}, it.name.replace(/\.(md|txt)$/i, ''))), // v1.27: no .md
-        cat.role === 'example' ? type : h('label', { class: 'check-row small', title: 'Send this directive with every Draft with AI.' }, always, h('span', {}, 'Always use')),
-        move,
-        h('button', { class: 'icon-btn', type: 'button', title: 'Show the text the AI reads from it', onclick: () => showText(it) }, ui.icon('eye'), h('span', { class: 'sr-only' }, `Show the text of ${it.name}`)),
-        h('button', { class: 'icon-btn danger-icon', type: 'button', title: 'Delete from the Library', onclick: async () => {
-          if (!(await ui.confirmDialog({ title: 'Delete from the Library?', message: `"${it.name}" will be deleted from CaseVault-Data\\library on the SSD.`, confirmText: 'Delete', danger: true }))) return;
-          try { await Save.track('library', () => Vault.deleteLibraryFile(it.path)); draw(); } catch { /* reported */ }
-        } }, ui.icon('trash3'), h('span', { class: 'sr-only' }, `Delete ${it.name}`)));
+        h('span', { class: 'lib-picks' },
+          cat.role !== 'example' ? h('label', { class: 'check-row small', title: 'Send this directive with every Draft with AI.' }, always, h('span', {}, 'Always use')) : cat.type ? null : type,
+          move),
+        h('span', { class: 'lib-acts' },
+          cat.role === 'example' && READABLE.test(it.name) ? h('button', { class: 'btn small ghost lib-use', type: 'button', icon: 'file-earmark-plus', title: 'Start a new report from it in the case you have open.', onclick: () => use(it) }, 'Use') : null,
+          icon('download', 'Save a copy of the file on this computer', `Download ${it.name}`, () => download(it)),
+          icon('eye', 'Show the text CaseVault reads from it', `Show the text of ${it.name}`, () => showText(it)),
+          icon('trash3', 'Delete it from the SSD', `Delete ${it.name}`, async () => {
+            const was = inSettings();
+            if (!(await ui.confirmDialog({ title: 'Delete This Template?', message: `"${it.name}" will be deleted from CaseVault-Data\\library on the SSD.`, confirmText: 'Delete', danger: true }))) return backTo(was);
+            try { await Save.track('library', () => Vault.deleteLibraryFile(it.path)); draw(); } catch { /* reported */ }
+            return backTo(was);
+          }, 'danger-icon')));
+    }
+
+    // Use: a new report in the open case from this file, then open it.
+    async function use(it) {
+      const id = ui.state.caseId;
+      if (!id || Vault.isArchived(id)) return toast('Open a case first (not an archived one), then use the template.', 'error');
+      const note = toast(`Reading ${it.name}…`, 'info', 600000);
+      try {
+        const slug = await startReport(id, it);
+        const d = document.getElementById('dialog');
+        if (d && d.open) d.close();
+        ui.go(id, 'reports', slug);
+      } catch (err) { toast(`Could not use ${it.name}: ${err.message}.`, 'error', 8000); } finally { note.remove(); }
+    }
+
+    async function download(it) {
+      try {
+        const file = await Vault.readLibraryFile(it.path);
+        if (!file) throw new Error('it is not there any more');
+        if (window.showSaveFilePicker) {
+          const handle = await window.showSaveFilePicker({ suggestedName: it.name });
+          const w = await handle.createWritable(); await w.write(file); await w.close();
+          toast(`Saved ${handle.name}.`, 'success');
+          return;
+        }
+        const url = URL.createObjectURL(file);
+        const a = h('a', { href: url, download: it.name, hidden: true });
+        document.body.append(a); a.click(); a.remove();
+        setTimeout(() => URL.revokeObjectURL(url), 10000);
+      } catch (err) { if (err.name !== 'AbortError') toast(`Could not save ${it.name}: ${err.message}`, 'error'); }
     }
 
     /** v1.188: the file as it was saved, in CaseVault's viewer: a PDF in the PDF viewer, Word as a
-     * page, Markdown formatted. Settings opens again at the Library after. */
+     * page, Markdown formatted. Settings opens again at Templates after. */
     async function view(it) {
-      const inSettings = !!(document.querySelector('#dialog[open] .vault-panel'));
+      const was = inSettings();
       await ui.previewFile({ readFile: () => Vault.readLibraryFile(it.path), where: 'library', formatted: true,
         pathText: `${Vault.root.name}\\library\\${it.path.split('/').join('\\')}` }, it.name);
-      if (inSettings && ui.showVaultPanel) ui.showVaultPanel('library');
+      backTo(was);
     }
 
     async function showText(it) {
+      const was = inSettings();
       const pre = h('pre', { class: 'lib-text' }, 'Reading…');
       const d = ui.openDialog((close) => h('div', { class: 'lib-preview' },
         h('div', { class: 'preview-head' }, h('h2', {}, it.name), h('div', { class: 'spacer' }), h('button', { class: 'btn', type: 'button', onclick: () => close() }, 'Close')),
-        h('p', { class: 'muted small explain' }, 'This is the text Draft with AI reads from this file, or its first part if it is long.'), pre));
+        h('p', { class: 'muted small explain' }, 'This is the text CaseVault reads from this file. The AI gets it with the names, numbers and addresses CaseVault recognizes swapped for placeholders.'), pre));
       try { const t = await textOf(it.path); pre.textContent = t.trim() ? t : '(No text found. A scanned PDF needs OCR: open it once in a case, or save it as text.)'; } catch (err) { pre.textContent = `Could not read it: ${err.message}`; }
       await d;
+      backTo(was);
     }
 
     draw();
-    return h('section', { 'data-section': 'library' },
-      h('h3', {}, 'Library'),
-      h('p', { class: 'muted small explain' }, 'Sample reports and warrants the AI learns to write from (DEA-6, DEA-7, DEA-202…), and directives it follows. Draft with AI uses examples of the document type you are writing, and your "always use" directives. Examples teach the format and wording only: their names and facts are never used. Stored in CaseVault-Data\\library on the SSD; only the AI on this computer reads them.'),
-      h('div', { class: 'row lib-add' }, h('span', { class: 'small' }, 'Add to'), target,
-        h('button', { class: 'btn small', type: 'button', onclick: () => input.click() }, 'Add files…'),
-        h('button', { class: 'btn small', type: 'button', onclick: () => folderInput.click() }, 'Add a folder…'), input, folderInput),
-      box);
+    const section = h('section', { 'data-section': 'library' },
+      h('h3', {}, 'Templates'),
+      h('p', { class: 'muted small explain' }, 'Your finished documents, as Word or PDF files. Drop one in and it works two ways: start a new report from it (Use, or New Report → Template), and Draft with AI learns your wording from it. Names, numbers and addresses CaseVault recognizes in it are swapped for placeholders before the AI reads it. Directives are rules the AI follows. Kept in CaseVault-Data\\library on the SSD; only the AI on this computer reads them.'),
+      drop, input, box);
+    // Drop on a folder: that kind. Anywhere else in this section: sorted by name.
+    const hasFiles = (e) => e.dataTransfer && [...e.dataTransfer.types].includes('Files');
+    const clear = () => section.querySelectorAll('.over').forEach((x) => x.classList.remove('over'));
+    const targetOf = (e) => e.target.closest('.lib-folder:not([data-kind="warrants"])') || drop;
+    section.addEventListener('dragover', (e) => { if (!hasFiles(e)) return; e.preventDefault(); const t = targetOf(e); if (!t.classList.contains('over')) { clear(); t.classList.add('over'); } });
+    section.addEventListener('dragleave', (e) => { if (!section.contains(e.relatedTarget)) clear(); });
+    section.addEventListener('drop', (e) => { if (!hasFiles(e)) return; e.preventDefault(); const key = targetOf(e).dataset.kind || null; clear(); add([...e.dataTransfer.files], key); });
+    return section;
   }
 
   /* ---------------- Vault → AI writing behavior ---------------- */
@@ -400,5 +541,5 @@
 
   function init(kit) { ui = kit; }
 
-  root.CVLibraryUI = { init, items, texts, librarySection, behaviorSection, termsSection, languageSection, relevantFor, addFromReport, scrubScan };
+  root.CVLibraryUI = { init, items, texts, librarySection, behaviorSection, termsSection, languageSection, relevantFor, addFromReport, scrubScan, templates, templateOptions, templateText, startReport, saveAsWord, blankOut, hasPlaceholders };
 })(this);

@@ -4,6 +4,13 @@ The day-to-day notes for each earlier version, newest first (moved here from [do
 
 Some notes describe things later versions changed or removed (the Quick Links bar, the sidebar's Closed and Archived area, "Vault" before it became Settings).
 
+## What's new in v1.195
+
+- **Deadlines 90, 60 and 30 days out in Needs Attention.** Besides what is overdue or due this week, the home page now lists each case's next deadline when it is within 90 days, tagged **Within 30 Days** (orange), **Within 60 Days** (amber) or **Within 90 Days** (blue), soonest first.
+- **Sidebar Style: pick how folders stand apart.** Options → Display → **Sidebar Style**: **Boxes** (as before), **Tree** (File Explorer lines from each folder to its cases, no boxes), **Color-Coded** (each Mission its own color, carried by its cases; General Files gray) or **Labeled Sections** (folders as solid header bars, each case tagged with its folder). Kept on this PC; the list changes at once.
+- **Files and folders move under the pointer.** Folders on the home page lift and tilt, cases in the left list slide a little, file rows light up with a stripe, and the quick-action icons wiggle. Off when Windows is set to reduce motion.
+- **Clean-up.** Unused code removed (an old label helper in the arrest report PDF, an unused clipboard helper, two unused updater helpers, styles for a logo no longer shown). A sweep of every file found no personal information: only made-up names, example addresses and 555 numbers.
+
 ## What's new in v1.194
 
 - **Narrative Helper keeps the length.** **Polish** now writes readable paragraphs in time order with every fact stated, about as long as your text, instead of a short summary. **Write From Notes** writes each note out as at least one full sentence.
