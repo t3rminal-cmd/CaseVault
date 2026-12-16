@@ -90,7 +90,7 @@ const ok = (c, m) => console.log(c ? 'PASS' : 'FAIL', m);
   await p.click('#chat-float .chat-send:not([hidden])');
   await p.waitForFunction(() => /one ounce/.test(document.querySelector('#chat-float .chat-thread').textContent), null, { timeout: 20000 });
   const chat = JSON.stringify(asked.filter((x) => /CASEVAULT_ASK/.test(JSON.stringify(x.messages))).pop().messages);
-  ok(/From the Library/.test(chat) && /Your affiant has been a police officer/.test(chat) && !/312-555-0147/.test(chat) && /- zip: one ounce/.test(chat), 'Ask AI gets the closest Library passage (scrubbed) and the terms');
+  ok(/From your templates and go-bys/.test(chat) && /Your affiant has been a police officer/.test(chat) && !/312-555-0147/.test(chat) && /- zip: one ounce/.test(chat), 'Ask AI gets the closest Library passage (scrubbed) and the terms');
   console.log('errors', JSON.stringify(errs));
   await b.close();
 })();

@@ -9,7 +9,7 @@ const read = (f) => fs.readFileSync(path.join(__dirname, '..', f), 'utf8');
 test('the Library: folders, files opened as saved, the examples by type as one list', () => {
   const src = read('js/library-ui.js');
   assert.match(src, /class: 'lib-folder-head'/);
-  assert.match(src, /ui\.previewFile\(\{ readFile: \(\) => Vault\.readLibraryFile\(it\.path\), where: 'library', formatted: true/);
+  assert.match(src, /ui\.previewFile\(\{ readFile: \(\) => readFileOf\(it\.path\), where: 'library', formatted: true/);
   assert.match(src, /select', \{ class: 'lib-type-filter'/);
   assert.doesNotMatch(src, /class: `lib-cov/);
 });

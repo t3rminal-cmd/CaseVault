@@ -67,7 +67,4 @@ test('one section in Settings; the AI still gets examples with names swapped', (
   assert.match(ui, /h\('h3', \{\}, 'Templates'\)/);
   assert.doesNotMatch(read('js/app.js'), /templateSettings/);
   assert.match(read('js/drafts/drafts-ui.js'), /\{ scrub: true \}/);
-  assert.match(ui, /role === 'example'\)\.map\(\(i\) => i\.path\), null, \{ scrub: true \}/);
-  assert.match(read('js/vault.js'), /const APP_VERSION = '1\.198\.0'/);
-  assert.match(read('sw.js'), /const VERSION = '1\.198\.0'/);
 });

@@ -1756,6 +1756,7 @@
       try {
         for (const f of files) await Save.track(`shared:${key}`, () => Vault.addShared(key, folder, f));
         toast(`${files.length} file${files.length === 1 ? '' : 's'} added${folder ? ` to ${folder}` : ''}.`, 'success');
+        if (key === 'other') CVLibraryUI.readGoBys(); // v1.199: Word and PDF files here are go-bys for Draft with AI
       } catch (err) { if (FS.isDisconnectError(err)) return onDriveLost(); toast(`Not added: ${err.message}`, 'error'); }
       draw();
     };
@@ -2658,7 +2659,7 @@
     const files = sharedFilesBox('other', { allowNew: true, newTile: false, tiles: true, tileIcon: 'folder-other', empty: 'No files yet. Add forms, training or reference sheets here.',
       getFolders: async () => [...Vault.OTHER_FOLDERS, ...(await Vault.otherCustomFolders()).map((n) => ({ name: n, custom: true }))] });
     return h('div', { class: 'dash-section ov-panel other-files-section' },
-      panelHead('Other Files', 'Not tied to a case number or a Mission. Kept on the SSD in CaseVault-Data\\shared\\other.',
+      panelHead('Other Files', 'Not tied to a case number or a Mission. Word and PDF files here are go-bys for Draft with AI.',
         h('button', { type: 'button', class: 'btn small ov-btn-other', icon: 'folder-other', title: 'Make a new folder in Other Files', onclick: () => files.newFolder() }, 'New Folder')),
       files);
   }

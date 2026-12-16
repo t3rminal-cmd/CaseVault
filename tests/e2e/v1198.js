@@ -116,10 +116,10 @@ const SP = `${process.env.SP}/v1198`;
   // 8. An old template moves in by itself; Start an arrest report uses the form, not a warrant.
   await p.evaluate(async () => { await Vault.saveTemplate('Arrest form.md', '# Arrest form\n\nName {{arrest.name}}'); });
   await open();
-  ok((await paths()).includes('Other/Arrest form.md'), 'an old template is in Other');
+  ok((await paths()).includes('Other/Arrest form.docx'), 'an old template is in Other');
   await p.click('.lib-folder[data-kind="other"] .lib-folder-head').catch(() => {});
   await p.keyboard.press('Escape');
-  ok(await p.evaluate(async () => (await CVLibraryUI.hasPlaceholders('Other/Arrest form.md')) && !(await CVLibraryUI.hasPlaceholders('House Warrant/House Warrant - Example.docx'))), 'only a form with {{arrest.…}} fills an arrest report');
+  ok(await p.evaluate(async () => (await CVLibraryUI.hasPlaceholders('Other/Arrest form.docx')) && !(await CVLibraryUI.hasPlaceholders('House Warrant/House Warrant - Example.docx'))), 'only a form with {{arrest.…}} fills an arrest report');
 
   // 9. Delete asks, then Settings comes back. At 1366 and 800 wide nothing is cut off.
   await open();

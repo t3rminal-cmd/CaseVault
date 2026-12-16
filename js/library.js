@@ -56,6 +56,25 @@
     return 'any';
   }
 
+  /** v1.199: what a signed or served document is, from its first page, for a file whose name doesn't say. */
+  function guessFromText(text) {
+    const t = String(text || '').slice(0, 2500).toLowerCase().replace(/\s+/g, ' ');
+    const top = t.slice(0, 800);
+    if (/preservation (request|letter|of records)|request (for|to) preserv|2703 ?\(f\)/.test(top)) return 'preservation';
+    if (/subpoena/.test(top)) return 'subpoena';
+    if (/report of investigation/.test(t)) return 'dea6';
+    if (/non-?drug property/.test(t)) return 'dea7a';
+    if (/report of drug property|drug property collected/.test(t)) return 'dea7';
+    if (/personal history report/.test(t)) return 'dea202';
+    if (/search warrant|complaint for search/.test(top)) return 'warrant';
+    if (/criminal complaint/.test(top)) return 'complaint';
+    if (/affidavit|affiant|being (first )?duly sworn/.test(t)) return 'affidavit';
+    if (/search warrant/.test(t)) return 'warrant';
+    if (/case summary/.test(top)) return 'summary';
+    if (/memorandum/.test(top)) return 'memo';
+    return 'any';
+  }
+
   /**
    * v1.198: the folder a dropped file belongs in, from its name (a category key), or null when the
    * name doesn't say. "SW iPhone 12.pdf" -> electronic, "2019 Honda search warrant.docx" -> null.
@@ -89,13 +108,17 @@
    */
   // v1.198: kind (a WARRANT_TYPES key): a warrant of the same kind comes first.
   const KIND_FOLDER = { residence: 'house', anticipatory: 'house', vehicle: 'vehicle', gps: 'vehicle', phone: 'electronic', pen: 'electronic', person: 'person', arrest: 'person' };
+  // v1.199: then the approved go-bys in Other Files (source 'other'), newest first. One with no text
+  // in it is never picked, and one not read yet comes last.
   function pickForDraft(items, docType, max = 3, kind = '') {
     const first = (i) => (KIND_FOLDER[kind] && i.category === KIND_FOLDER[kind] ? 0 : 1);
-    const examples = items.filter((i) => (category(i.category) || {}).role === 'example').sort((a, b) => first(a) - first(b));
+    const place = (i) => (i.source !== 'other' ? 1 : i.ready ? 0 : 2);
+    const order = (list) => list.slice().sort((a, b) => first(a) - first(b) || place(a) - place(b) || (a.source === 'other' && b.source === 'other' ? (b.modified || 0) - (a.modified || 0) : 0));
+    const examples = order(items.filter((i) => (category(i.category) || {}).role === 'example' && !i.empty));
     const exact = examples.filter((i) => i.docType === docType);
     const any = examples.filter((i) => !i.docType || i.docType === 'any');
     const alsoAffidavit = docType === 'affidavit' ? examples.filter((i) => i.docType === 'warrant') : docType === 'warrant' ? examples.filter((i) => i.docType === 'affidavit') : [];
-    const picked = [...exact, ...alsoAffidavit, ...(exact.length || alsoAffidavit.length ? [] : any)].slice(0, max);
+    const picked = (exact.length || alsoAffidavit.length ? [...exact, ...alsoAffidavit].sort((a, b) => first(a) - first(b)) : any).slice(0, max);
     const directives = items.filter((i) => i.category === 'directives' && i.always);
     return { examples: picked.map((i) => i.path), directives: directives.map((i) => i.path) };
   }
@@ -206,7 +229,7 @@
     return list.map((x) => `### ${String(x.title || 'Paragraph').trim()}\n${String(x.text).trim()}`).join('\n\n');
   }
 
-  const api = { WARRANT_TYPES, warrantType, typesFor, elementCheck, bankText, CATEGORIES, category, categoryOfFolder, DOC_TYPES, guessDocType, guessCategory, docTypeFor, reportTypeOf, pickForDraft, BUILTIN_BEHAVIORS, behaviorsOf, defaultBehaviorId, behaviorById };
+  const api = { WARRANT_TYPES, warrantType, typesFor, elementCheck, bankText, CATEGORIES, category, categoryOfFolder, DOC_TYPES, guessDocType, guessFromText, guessCategory, docTypeFor, reportTypeOf, pickForDraft, BUILTIN_BEHAVIORS, behaviorsOf, defaultBehaviorId, behaviorById };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else root.CVLibrary = api;
 })(this);

@@ -453,7 +453,7 @@
       const caseObj = await Vault.getCase(c.id);
       let tpl = { file: '', title: 'Arrest Report outline' };
       let body = '';
-      for (const t of (await root.CVLibraryUI.templates()).filter((x) => /arrest/i.test(x.name) && !/warrant/i.test(x.path))) {
+      for (const t of (await root.CVLibraryUI.templates()).filter((x) => x.source !== 'other' && /arrest/i.test(x.name) && !/warrant/i.test(x.path))) {
         if (!(await root.CVLibraryUI.hasPlaceholders(t.path))) continue;
         tpl = { file: t.path, title: t.name };
         body = (await root.CVLibraryUI.templateText(t.path, caseObj)).text;

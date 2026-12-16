@@ -5051,3 +5051,12 @@ html[data-side="labels"] #case-list .case-item[data-crumb]::before { content: at
 .lib-picks { justify-content: flex-end; }
 .lib-picks select { width: 11.5rem; }
 .start-template .block { margin-top: .35rem; }
+
+/* ============ v1.199: the go-bys in Other Files, under the templates ============ */
+.lib-goby-head { margin: 1.4rem 0 .6rem; padding-top: 1rem; border-top: 1px solid var(--border); }
+.lib-goby-head h4 { margin: 0 0 .25rem; font-size: var(--fs-text); }
+.lib-goby-wait { margin: .3rem 0 0; color: var(--accent); }
+.lib-goby-use { flex: none; margin: 0 .4rem; }
+.lib-goby-name { flex: 1; }
+.lib-goby.off .lib-folder-head { opacity: .6; }
+.lib-goby-state { white-space: nowrap; }
