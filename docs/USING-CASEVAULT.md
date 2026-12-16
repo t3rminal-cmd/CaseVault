@@ -221,6 +221,7 @@ The **Overview** screen (click **CaseVault** at the top left) shows counts by st
 
 - **Other Files are go-bys.** The Word and PDF files you keep in **Other Files** (USPIS, DEA, INET, Training, Other and your own folders) now teach Draft with AI and can start a new report. Just put signed, approved or served documents there. They are read where they are.
 - **Templates are Word or PDF.** Old `.txt` and `.md` templates are converted to Word. Each is checked word for word before the old file is removed; one that doesn't come out the same is left as it was.
+- **Word files open with their pictures.** Photos, seals and the letterhead show when you open a Word file in CaseVault, in Templates, Other Files and case files. PDFs already did.
 - **Deleted means deleted.** The text CaseVault kept for a template or go-by now goes when you delete the file.
 
 ### What's new in v1.198
@@ -818,7 +819,7 @@ The Word file keeps headings, paragraphs, bold and italic, bullet and numbered l
 - Untick **Go-Bys** on a folder to leave it out. A Training certificate with its details filled in is never used, nor is anything that isn't Word or PDF.
 - An approved document shows good wording. It is not proof that the wording fits the new case or is still current.
 
-The report keeps a Word file's headings, bold, italics, lists and tables, not its fonts, logo or exact spacing. To work in the original layout, save a copy with the arrow and edit it in Word. A scanned PDF is read with OCR, so check its text with the eye first.
+The report keeps a Word file's headings, bold, italics, lists and tables, not its pictures, fonts, logo or exact spacing. To work in the original layout, save a copy with the arrow and edit it in Word. A scanned PDF is read with OCR, so check its text with the eye first.
 
 **Placeholders** are optional. Type one of these in a Word file before you drop it in, and it is filled from the case. Upper and lower case don't matter.
 

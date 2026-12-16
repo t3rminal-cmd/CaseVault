@@ -19,6 +19,7 @@ The app detects the browser and picks the mode by itself. The data format on the
 
 - The Word and PDF files in Other Files (USPIS, DEA, INET, Training, Other) are go-bys: Draft with AI learns from them and a new report can start from one, with nothing to copy.
 - Templates are Word or PDF files only; old text templates are converted to Word.
+- Word files open in CaseVault with their photos, seals and letterhead.
 
 ## What CaseVault Does
 

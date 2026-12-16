@@ -5060,3 +5060,7 @@ html[data-side="labels"] #case-list .case-item[data-crumb]::before { content: at
 .lib-goby-name { flex: 1; }
 .lib-goby.off .lib-folder-head { opacity: .6; }
 .lib-goby-state { white-space: nowrap; }
+/* v1.199: pictures in the Word viewer */
+.docx-page .docx-pic { max-width: 100%; height: auto; vertical-align: bottom; }
+.docx-page .docx-nopic { display: inline-block; padding: .3rem .6rem; border: 1px dashed #999; color: #555; font-size: .85em; }
+.docx-page .docx-header { margin-bottom: 1rem; padding-bottom: .5rem; border-bottom: 1px solid #ddd; }

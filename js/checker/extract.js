@@ -273,7 +273,8 @@
 
   /* ---------------- DOCX (zip + XML, no library) ---------------- */
 
-  async function unzipEntry(buf, wanted) {
+  /** One entry of the zip as text; { bytes: true } as a Uint8Array (v1.199: a Word file's pictures). */
+  async function unzipEntry(buf, wanted, { bytes: asBytes = false } = {}) {
     const dv = new DataView(buf);
     // End of central directory record: search backwards for its signature.
     let eocd = -1;
@@ -298,10 +299,10 @@
         const lExtraLen = dv.getUint16(localOff + 28, true);
         const start = localOff + 30 + lNameLen + lExtraLen;
         const bytes = new Uint8Array(buf, start, csize);
-        if (method === 0) return dec.decode(bytes);
+        if (method === 0) return asBytes ? bytes.slice() : dec.decode(bytes);
         if (method !== 8) throw new Error('This .docx uses an unsupported compression method.');
         const stream = new Blob([bytes]).stream().pipeThrough(new DecompressionStream('deflate-raw'));
-        return new Response(stream).text();
+        return asBytes ? new Uint8Array(await new Response(stream).arrayBuffer()) : new Response(stream).text();
       }
       p += 46 + nameLen + extraLen + commentLen;
     }

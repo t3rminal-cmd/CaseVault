@@ -588,13 +588,10 @@
           // simplified; the file itself is unchanged and opens in Word as usual.
           body = h('div', { class: 'docx-preview' }, h('p', { class: 'muted' }, 'Reading the Word document…'));
           file.arrayBuffer().then(async (buf) => {
-            const xml = await CVExtract.unzipEntry(buf, 'word/document.xml');
-            if (!xml) throw new Error('it has no document body');
-            const numbering = await CVExtract.unzipEntry(buf, 'word/numbering.xml').catch(() => null);
-            const blocks = CVDocxView.parse(xml, numbering || '');
+            const page = await CVDocxView.page(buf); // v1.199: with its pictures
             body.replaceChildren(
-              h('p', { class: 'muted small docx-note' }, 'Word document, shown read-only. Headings, bold/italic, lists and tables are kept; fonts, spacing and images are not. The file itself is unchanged: open it in Word for the exact layout.'),
-              h('div', { class: 'docx-page' }, blocks.length ? CVDocxView.render(blocks) : h('p', { class: 'muted' }, 'This document has no text.')));
+              h('p', { class: 'muted small docx-note' }, 'Word document, shown read-only. Pictures, headings, bold/italic, lists and tables are shown; fonts and exact spacing are not. The file itself is unchanged: open it in Word for the exact layout.'),
+              h('div', { class: 'docx-page' }, page.blocks.length ? page.body : h('p', { class: 'muted' }, 'This document has no text.')));
           }).catch((err) => body.replaceChildren(h('p', { class: 'error-text' }, `Could not read this Word file: ${err.message}. Open it in Word from the SSD.`)));
         } else if (kind === 'text' && ext === 'md' && c.formatted) {
           // v1.188: a Library Markdown file is shown formatted, as it reads (headings, bold, lists, tables).

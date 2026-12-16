@@ -88,6 +88,32 @@ const SP = `${process.env.SP}/v1199`;
     ok((await p.$$eval('#dialog .lib-row, #dialog .lib-folder-bar', (x) => x.filter((e) => e.scrollWidth > e.clientWidth + 1).length)) === 0, `rows fit at ${w}`);
     await p.locator('#dialog').screenshot({ path: `${SP}/w${w}.png` });
   }
+  // 8. A Word file opens with its pictures: the letterhead's seal, a photo, one in a table; a kind the
+  // browser can't show says so; a linked one is never fetched.
+  const asked = []; p.on('request', (r) => { if (/example\.invalid/.test(r.url())) asked.push(r.url()); });
+  await p.setViewportSize({ width: 1366, height: 900 });
+  await p.evaluate(async () => {
+    const png = await new Promise((res) => { const c = document.createElement('canvas'); c.width = 400; c.height = 200; const g = c.getContext('2d'); g.fillStyle = '#264'; g.fillRect(0, 0, 400, 200); c.toBlob(async (x) => res(new Uint8Array(await x.arrayBuffer())), 'image/png'); });
+    const pic = (id, cx = 1905000, cy = 952500) => `<w:r><w:drawing><wp:inline><wp:extent cx="${cx}" cy="${cy}"/><wp:docPr id="1" name="x" descr="Photo ${id}"/><a:graphic><a:graphicData><pic:pic><pic:blipFill><a:blip r:embed="${id}"/></pic:blipFill></pic:pic></a:graphicData></a:graphic></wp:inline></w:drawing></w:r>`;
+    const old = '<w:r><mc:AlternateContent><mc:Choice Requires="wps"><w:drawing><wp:anchor><wp:extent cx="952500" cy="476250"/><a:blip r:embed="r1"/></wp:anchor></w:drawing></mc:Choice><mc:Fallback><w:pict><v:shape style="width:75pt;height:37pt"><v:imagedata r:id="r1"/></v:shape></w:pict></mc:Fallback></mc:AlternateContent></w:r>';
+    const rel = (id, type, target, mode = '') => `<Relationship Id="${id}" Type="http://x/${type}" Target="${target}"${mode}/>`;
+    const bytes = CVDocx.zip([
+      ['word/document.xml', `<w:document><w:body><w:p><w:pPr><w:pStyle w:val="Heading1"/></w:pPr><w:r><w:t>SEARCH WARRANT</w:t></w:r></w:p><w:p>${pic('r1')}</w:p><w:tbl><w:tr><w:tc><w:p>${old}</w:p></w:tc></w:tr></w:tbl><w:p>${pic('r2')}</w:p><w:p>${pic('r3')}</w:p><w:sectPr><w:headerReference w:type="default" r:id="h1"/></w:sectPr></w:body></w:document>`],
+      ['word/_rels/document.xml.rels', `<Relationships>${rel('r1', 'image', 'media/a.png')}${rel('r2', 'image', 'media/b.emf')}${rel('r3', 'image', 'https://example.invalid/x.png', ' TargetMode="External"')}${rel('h1', 'header', 'header1.xml')}</Relationships>`],
+      ['word/header1.xml', `<w:hdr><w:p><w:r><w:t>EXAMPLE CITY POLICE</w:t></w:r>${pic('r1', 762000, 381000)}</w:p></w:hdr>`],
+      ['word/_rels/header1.xml.rels', `<Relationships>${rel('r1', 'image', 'media/a.png')}</Relationships>`],
+      ['word/media/a.png', png], ['word/media/b.emf', 'x']]);
+    await Vault.addShared('other', 'DEA Files', new File([bytes], 'photos.docx'));
+    CaseVaultUI.showVaultPanel('library');
+  });
+  await p.waitForSelector('.lib-open:has-text("photos.docx")'); await p.waitForTimeout(3500);
+  await p.click('.lib-open:has-text("photos.docx")');
+  await p.waitForSelector('#dialog[open] .docx-page img.docx-pic'); await p.waitForTimeout(600);
+  const pics = await p.$$eval('#dialog .docx-page img.docx-pic', (x) => x.map((i) => [i.naturalWidth, i.style.width, !!i.closest('.docx-header'), !!i.closest('td')].join()));
+  ok(pics.join(' ') === '400,80px,true,false 400,200px,false,false 400,100px,false,true', `pictures in the header, the page and a table, each once: ${pics.join(' ')}`);
+  ok((await p.$$('#dialog .docx-nopic')).length === 2 && !asked.length, 'an EMF and a linked picture say so; nothing is fetched');
+  await p.locator('#dialog').screenshot({ path: `${SP}/photos.png` });
+  ok(!/\!\[|undefined/.test(await p.evaluate(async (i) => (await CVLibraryUI.templateText('@other/DEA Files/photos.docx', await Vault.getCase(i))).text, ids.c)), 'a report from it has the text only');
   console.log('errors', JSON.stringify(errs));
   await b.close();
 })().catch((e) => { console.log('FAIL', e.message); process.exit(1); });

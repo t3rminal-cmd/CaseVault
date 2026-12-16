@@ -5,7 +5,7 @@
  * small model:
  *   { type: 'heading', level, runs } · { type: 'para', runs, list: { ordered, level } | null }
  *   { type: 'table', rows: [[ [blocks…] per cell ]] } · { type: 'break' } (page break)
- *   runs: [{ text, b, i, u }]
+ *   runs: [{ text, b, i, u }], or a picture: [{ text: '', image: { id, w, h, alt } }] (v1.199)
  * render() draws that model as plain, safe HTML (textContent only: nothing in a document can run).
  * toMarkdown() writes it as CaseVault Markdown.
  *
@@ -41,6 +41,36 @@
     return out;
   }
 
+  const find = (n, local) => { for (const c of els(n)) { if (c.local === local) return c; const x = find(c, local); if (x) return x; } return null; };
+  /** v1.199: the pictures in a run: new Word (w:drawing) or old (w:pict). Size in pixels. */
+  function picturesOf(node) {
+    const out = [];
+    const take = (n) => {
+      if (n.local === 'drawing') {
+        for (const box of els(n)) {
+          const size = kid(box, 'extent');
+          const px = (k) => Math.round(Number(attr(size, k) || 0) / 9525) || 0;
+          const blips = [];
+          const look = (x) => { for (const c of els(x)) { if (c.local === 'blip') blips.push(c); else look(c); } };
+          look(box);
+          const alt = attr(kid(box, 'docPr'), 'descr') || '';
+          for (const b of blips) { const id = b.attrs['r:embed'] || b.attrs['r:link']; if (id) out.push({ id, w: blips.length === 1 ? px('cx') : 0, h: blips.length === 1 ? px('cy') : 0, alt }); }
+        }
+      } else if (n.local === 'pict' || n.local === 'object') {
+        const data = find(n, 'imagedata');
+        const id = data && (data.attrs['r:id'] || data.attrs['r:embed']);
+        const style = String((find(n, 'shape') || { attrs: {} }).attrs.style || '');
+        const pt = (k) => { const m = new RegExp(`(?:^|;)\\s*${k}:\\s*([\\d.]+)(pt|in|px)?`).exec(style); return m ? Math.round(Number(m[1]) * ({ in: 96, px: 1 }[m[2]] || 96 / 72)) : 0; };
+        if (id) out.push({ id, w: pt('width'), h: pt('height'), alt: '' });
+      } else if (n.local === 'AlternateContent') {
+        // The same picture twice, for new and old Word: the first one that has any.
+        for (const c of els(n)) { const before = out.length; els(c).forEach(take); if (out.length > before) break; }
+      }
+    };
+    take(node);
+    return out;
+  }
+
   function runsOf(p) {
     const runs = [];
     const walk = (node, fmt) => {
@@ -53,6 +83,7 @@
             else if (t.local === 'tab') runs.push({ text: '\t', ...f });
             else if (t.local === 'br' && attr(t, 'type') !== 'page') runs.push({ text: '\n', ...f });
             else if (t.local === 'noBreakHyphen') runs.push({ text: '-', ...f });
+            else for (const image of picturesOf(t)) runs.push({ text: '', b: false, i: false, u: false, image });
           }
         } else if (c.local === 'del' || c.local === 'moveFrom' || c.local === 'pPr' || c.local === 'instrText') {
           // deleted text (tracked changes), paragraph settings, field codes: not shown
@@ -65,10 +96,10 @@
     // Merge neighbours with the same formatting.
     return runs.reduce((out, r) => {
       const last = out[out.length - 1];
-      if (last && last.b === r.b && last.i === r.i && last.u === r.u) last.text += r.text;
+      if (last && !last.image && !r.image && last.b === r.b && last.i === r.i && last.u === r.u) last.text += r.text;
       else out.push({ ...r });
       return out;
-    }, []).filter((r) => r.text);
+    }, []).filter((r) => r.text || r.image);
   }
 
   function blocksOf(container, numbering) {
@@ -85,8 +116,9 @@
         if (hm) heading = Math.min(6, Number(hm[1]));
         else if (/^title$/i.test(style)) heading = 1;
         else if (/^subtitle$/i.test(style)) heading = 2;
-        if (heading && runs.length) out.push({ type: 'heading', level: heading, runs });
-        else if (numPr || /^list/i.test(style)) {
+        const words = runs.some((r) => r.text); // a picture alone is neither a heading nor a list item
+        if (heading && words) out.push({ type: 'heading', level: heading, runs });
+        else if ((numPr || /^list/i.test(style)) && (words || !runs.length)) {
           const level = Number(attr(kid(numPr, 'ilvl'), 'val') || 0);
           const levels = numbering.get(attr(kid(numPr, 'numId'), 'val'));
           const ordered = levels ? !!levels.get(level) : /number/i.test(style);
@@ -106,7 +138,7 @@
   /** document.xml (+ numbering.xml) -> blocks. Empty paragraphs are kept as spacing, trimmed at the ends. */
   function parse(documentXml, numberingXml = '') {
     const doc = els(X.parseXml(documentXml || ''))[0];
-    const body = kid(doc, 'body');
+    const body = kid(doc, 'body') || (doc && doc.local === 'hdr' ? doc : null); // v1.199: or a page header
     if (!body) return [];
     const blocks = blocksOf(body, readNumbering(numberingXml));
     while (blocks.length && blocks[0].type === 'para' && !blocks[0].runs.length) blocks.shift();
@@ -198,10 +230,11 @@
   }
 
   /** Blocks -> DOM, using only textContent (nothing in the document is treated as HTML). */
-  function render(blocks, doc = root.document) {
+  function render(blocks, doc = root.document, picture = null) {
     const el = (tag, cls) => { const e = doc.createElement(tag); if (cls) e.className = cls; return e; };
     const runsEl = (parent, runs) => {
       for (const r of runs) {
+        if (r.image) { const pic = picture && picture(r.image); if (pic) parent.append(pic); continue; }
         let node = doc.createTextNode(r.text);
         if (r.u) { const u = el('u'); u.append(node); node = u; }
         if (r.i) { const i = el('em'); i.append(node); node = i; }
@@ -233,7 +266,7 @@
           const tr = el('tr');
           for (const cell of row) {
             const td = el('td');
-            td.append(render(cell, doc));
+            td.append(render(cell, doc, picture));
             tr.append(td);
           }
           t.append(tr);
@@ -244,7 +277,78 @@
     return frag;
   }
 
-  const api = { parse, toMarkdown, toTemplate, joinPlaceholders, render, readNumbering, plain };
+  /* v1.199: a Word file as a page with its pictures (photos, seals, the letterhead in the page header).
+   * The pictures are read from the file into memory; one linked from elsewhere is never fetched. */
+  const PICTURES = { png: 'image/png', jpg: 'image/jpeg', jpeg: 'image/jpeg', jfif: 'image/jpeg', gif: 'image/gif', bmp: 'image/bmp', webp: 'image/webp', svg: 'image/svg+xml' };
+  /** A part's .rels -> Map(id -> { target: 'word/media/image1.png', type, external }). */
+  function readRels(xml) {
+    const out = new Map();
+    for (const r of xml ? els(els(X.parseXml(xml))[0]) : []) {
+      const a = r.attrs || {};
+      const t = String(a.Target || '');
+      const path = t.startsWith('/') ? t.slice(1) : `word/${t}`.split('/').reduce((p, x) => { if (x === '..') p.pop(); else if (x !== '.') p.push(x); return p; }, []).join('/');
+      out.set(a.Id, { target: path, type: String(a.Type || '').split('/').pop(), external: /external/i.test(a.TargetMode || '') });
+    }
+    return out;
+  }
+  /** The first page's header part (the one for the first page when the document has its own). */
+  function headerId(documentXml) {
+    const sects = [];
+    const look = (n) => { for (const c of els(n)) { if (c.local === 'sectPr') sects.push(c); else look(c); } };
+    look(els(X.parseXml(documentXml || ''))[0]);
+    const s = sects[0];
+    const refs = els(s).filter((c) => c.local === 'headerReference');
+    const of = (type) => refs.find((c) => (attr(c, 'type') || 'default') === type);
+    const ref = (on(kid(s, 'titlePg')) && of('first')) || of('default');
+    return ref ? ref.attrs['r:id'] : '';
+  }
+  /** -> { body: element, blocks, pictures }. buf: the .docx file's ArrayBuffer. */
+  async function page(buf) {
+    const E = root.CVExtract;
+    const xml = await E.unzipEntry(buf, 'word/document.xml');
+    if (!xml) throw new Error('This .docx file has no document body.');
+    const numbering = await E.unzipEntry(buf, 'word/numbering.xml').catch(() => null);
+    const relsOf = async (part) => readRels(await E.unzipEntry(buf, part.replace(/([^/]+)$/, '_rels/$1.rels')).catch(() => null));
+    let pictures = 0;
+    const draw = async (partXml, rels) => {
+      const blocks = parse(partXml, numbering || '');
+      const ids = new Set();
+      const gather = (list) => { for (const b of list) { for (const r of b.runs || []) if (r.image) ids.add(r.image.id); for (const row of b.rows || []) row.forEach(gather); } };
+      gather(blocks);
+      const files = new Map();
+      for (const id of ids) {
+        const rel = rels.get(id);
+        const type = rel && !rel.external && PICTURES[rel.target.split('.').pop().toLowerCase()];
+        const bytes = type ? await E.unzipEntry(buf, rel.target, { bytes: true }).catch(() => null) : null;
+        if (bytes) files.set(id, new Blob([bytes], { type }));
+      }
+      const picture = (im) => {
+        const missing = () => { const s = root.document.createElement('span'); s.className = 'docx-nopic'; s.textContent = 'Picture not shown: open the file in Word to see it'; return s; };
+        if (!files.has(im.id)) return missing();
+        pictures++;
+        const img = root.document.createElement('img');
+        img.className = 'docx-pic'; img.alt = im.alt || 'Picture in the document';
+        if (im.w) img.style.width = `${im.w}px`;
+        const url = URL.createObjectURL(files.get(im.id));
+        img.addEventListener('load', () => URL.revokeObjectURL(url), { once: true });
+        img.addEventListener('error', () => { URL.revokeObjectURL(url); img.replaceWith(missing()); }, { once: true });
+        img.src = url;
+        return img;
+      };
+      return { blocks, el: render(blocks, root.document, picture) };
+    };
+    const rels = await relsOf('word/document.xml');
+    const main = await draw(xml, rels);
+    const head = rels.get(headerId(xml));
+    if (head && !head.external) {
+      const hx = await E.unzipEntry(buf, head.target).catch(() => null);
+      const h = hx ? await draw(hx, await relsOf(head.target)) : null;
+      if (h && h.blocks.some((b) => b.rows || (b.runs && b.runs.length))) { h.el.classList.add('docx-header'); main.el.prepend(h.el); main.blocks.push(...(main.blocks.length ? [] : h.blocks)); }
+    }
+    return { body: main.el, blocks: main.blocks, pictures };
+  }
+
+  const api = { parse, page, readRels, headerId, toMarkdown, toTemplate, joinPlaceholders, render, readNumbering, plain };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else root.CVDocxView = api;
 })(this);
