@@ -217,6 +217,13 @@ It saves on its own as you type (and with the **Save** button) to `arrest.json` 
 
 The **Overview** screen (click **CaseVault** at the top left) shows counts by status, the next deadline for each active case, and recently updated cases.
 
+### What's new in v1.199
+
+- **Other Files are go-bys.** The Word and PDF files you keep in **Other Files** (USPIS, DEA, INET, Training, Other and your own folders) now teach Draft with AI and can start a new report. Just put signed, approved or served documents there. They are read where they are.
+- **Templates are Word or PDF.** Old `.txt` and `.md` templates are converted to Word. Each is checked word for word before the old file is removed; one that doesn't come out the same is left as it was.
+- **Word files open with their pictures.** Photos, seals and the letterhead show when you open a Word file in CaseVault, in Templates, Other Files and case files. PDFs already did.
+- **Deleted means deleted.** The text CaseVault kept for a template or go-by now goes when you delete the file.
+
 ### What's new in v1.198
 
 - **Templates: drop in a finished document.** Settings → Templates takes your finished Word or PDF files as they are. There is a folder for each kind: **Vehicle Warrant**, **House Warrant**, **Electronic Warrant**, **Person Warrant**, **Subpoena**, **Preservation Letter**, **Case Summary**, **Reports**, **Directives** and **Other**. Files are sorted by name, or drop one on its folder.
@@ -229,10 +236,6 @@ The **Overview** screen (click **CaseVault** at the top left) shows counts by st
 
 - **The Narrative Helper has its own window.** It opens over CaseVault instead of taking over the page, so you can keep working on cases while the AI writes. Drag it by its title bar, resize it from the corner, make it fill the screen, or minimize it to a small bar that says **Writing…** and then **Done**. **Close** hides it; your text stays until CaseVault is closed or the SSD is removed.
 - **Begin instead of Polish.** The button that starts the AI now says **Begin** (Polish is still one of the modes above it).
-
-### What's new in v1.196
-
-- **Tree is the case list's look.** The left list now shows folders like File Explorer: thin lines run from each folder to the Missions and cases in it, with no boxes, so it is clear which case belongs to which folder. The old look is still there: Options → Display → **Sidebar Style** → **Boxes** (or Color-Coded, or Labeled Sections).
 
 ### Earlier versions
 
@@ -808,7 +811,15 @@ The Word file keeps headings, paragraphs, bold and italic, bullet and numbered l
 
 **On each row:** click the name to open the file as it was saved. **Use** starts a report, the arrow saves a copy on this computer, the eye shows the text CaseVault reads from it, and the bin deletes it. The **Show** list narrows the folders to one document type. In **Reports** and **Other** you can also say what each file is an example of (DEA Style, DEA 7, Memo…).
 
-The report keeps a Word file's headings, bold, italics, lists and tables, not its fonts, logo or exact spacing. To work in the original layout, save a copy with the arrow and edit it in Word. A scanned PDF is read with OCR, so check its text with the eye first.
+**Go-bys from Other Files.** The Word and PDF files in **Other Files** on the Overview are used the same way, without copying them. Signed, approved or served documents belong there. They are listed under **Go-Bys From Other Files** in Settings → Templates.
+
+- New files are read in the background. A scan is read with OCR the first time, which takes longer; of a long scan, the first 30 pages.
+- CaseVault works out what each one is from its name, or from its first page. If it got that wrong, choose the type on its row.
+- Draft with AI picks them before your templates, the newest first. You see which ones are ticked and can change that before it writes.
+- Untick **Go-Bys** on a folder to leave it out. A Training certificate with its details filled in is never used, nor is anything that isn't Word or PDF.
+- An approved document shows good wording. It is not proof that the wording fits the new case or is still current.
+
+The report keeps a Word file's headings, bold, italics, lists and tables, not its pictures, fonts, logo or exact spacing. To work in the original layout, save a copy with the arrow and edit it in Word. A scanned PDF is read with OCR, so check its text with the eye first.
 
 **Placeholders** are optional. Type one of these in a Word file before you drop it in, and it is filled from the case. Upper and lower case don't matter.
 

@@ -4,6 +4,10 @@ The day-to-day notes for each earlier version, newest first (moved here from [do
 
 Some notes describe things later versions changed or removed (the Quick Links bar, the sidebar's Closed and Archived area, "Vault" before it became Settings).
 
+## What's new in v1.196
+
+- **Tree is the case list's look.** The left list now shows folders like File Explorer: thin lines run from each folder to the Missions and cases in it, with no boxes, so it is clear which case belongs to which folder. The old look is still there: Options → Display → **Sidebar Style** → **Boxes** (or Color-Coded, or Labeled Sections).
+
 ## What's new in v1.195
 
 - **Deadlines 90, 60 and 30 days out in Needs Attention.** Besides what is overdue or due this week, the home page now lists each case's next deadline when it is within 90 days, tagged **Within 30 Days** (orange), **Within 60 Days** (amber) or **Within 90 Days** (blue), soonest first.

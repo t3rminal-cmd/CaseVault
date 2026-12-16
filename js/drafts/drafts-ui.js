@@ -824,6 +824,7 @@
       await Engine().refresh();
       if (!aiReady()) return toast('The local AI engine is not connected. Start Start-CaseVault.bat on the CV-AI drive, then try again.', 'error', 8000);
       const [files, templates, library] = await Promise.all([Vault.listFiles(c.id), CVLibraryUI.templates().catch(() => []), CVLibraryUI.items().catch(() => [])]);
+      CVLibraryUI.readGoBys(); // v1.199: new files in Other Files are read in the background
       const docs = files.filter((f) => CVExtract.kindOf(f.name));
       const settings = Vault.data.settings;
       const behaviors = CVLibrary.behaviorsOf(settings);
@@ -847,12 +848,15 @@
           const group = (label, list) => (list.length ? [h('span', { class: 'small muted lib-pick-head' }, label), list.map((it) => {
             const box = h('input', { type: 'checkbox', value: it.path, checked: on.has(it.path) });
             libChecks.push(box);
-            return h('label', { class: 'check-row', title: it.path }, box, h('span', {}, it.name, it.docType && it.docType !== 'any' ? h('span', { class: 'muted small' }, ` · ${(CVLibrary.DOC_TYPES.find((d) => d[0] === it.docType) || [])[1] || ''}`) : null));
+            const from = it.source === 'other' ? `Other Files → ${it.folderLabel}` : '';
+            return h('label', { class: 'check-row', title: from ? `${from} → ${it.name}` : it.path }, box, h('span', {}, it.name, from ? h('span', { class: 'muted small' }, ` · ${from}`) : null, it.docType && it.docType !== 'any' ? h('span', { class: 'muted small' }, ` · ${(CVLibrary.DOC_TYPES.find((d) => d[0] === it.docType) || [])[1] || ''}`) : null));
           })] : []);
-          const ex = library.filter((i) => (CVLibrary.category(i.category) || {}).role === 'example');
+          // v1.199: the ticked ones first, then those of this type; Other Files can hold many.
+          const rank = (i) => (on.has(i.path) ? 0 : i.docType === type.value ? 1 : 2);
+          const ex = library.filter((i) => (CVLibrary.category(i.category) || {}).role === 'example' && !i.empty).sort((a, b) => rank(a) - rank(b));
           const dir = library.filter((i) => i.category === 'directives');
           libBox.replaceChildren(...(library.length ? [...group('Examples to write like', ex), ...group('Directives to follow', dir)]
-            : [h('p', { class: 'muted small' }, 'No templates yet. Drop finished reports (DEA-6, DEA-7, DEA-202), warrants and directives in Settings → Templates.')]).flat(Infinity));
+            : [h('p', { class: 'muted small' }, 'No templates yet. Drop finished reports (DEA-6, DEA-7, DEA-202), warrants and directives in Settings → Templates, or in Other Files.')]).flat(Infinity));
         };
         const useValues = h('input', { type: 'checkbox', checked: /drug|narcotic|cocaine|heroin|fentanyl|meth|cannabis/i.test(`${c.title} ${(c.tags || []).join(' ')}`) });
         const useCodes = h('input', { type: 'checkbox' });

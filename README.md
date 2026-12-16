@@ -15,9 +15,11 @@ An offline, browser-based case file manager that stores everything on your own e
 
 The app detects the browser and picks the mode by itself. The data format on the SSD is identical in both.
 
-## What's New in v1.198
+## What's New in v1.199
 
-- Templates and the Library are one section: drop in finished Word or PDF documents (vehicle, house, electronic and person warrants, subpoenas, preservation letters, case summaries, reports, directives, other). Each one starts new reports and teaches Draft with AI.
+- The Word and PDF files in Other Files (USPIS, DEA, INET, Training, Other) are go-bys: Draft with AI learns from them and a new report can start from one, with nothing to copy.
+- Templates are Word or PDF files only; old text templates are converted to Word.
+- Word files open in CaseVault with their photos, seals and letterhead.
 
 ## What CaseVault Does
 

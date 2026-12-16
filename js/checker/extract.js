@@ -222,7 +222,7 @@
     }
   }
 
-  async function extractPdf(file, progress) {
+  async function extractPdf(file, progress, { maxOcr = Infinity } = {}) {
     const lib = await loadPdfjs();
     const data = new Uint8Array(await file.arrayBuffer());
     const fields = await readXfaFields(data);
@@ -243,7 +243,13 @@
           page.cleanup();
           continue;
         }
-        if (chars < OCR_MIN_CHARS) {
+        // v1.199: a go-by read in the background: a long scan is read only so far.
+        if (chars < OCR_MIN_CHARS && out.ocrPages.length >= maxOcr) {
+          if (!out.partial) out.warnings.push(`Only the first ${maxOcr} scanned pages were read.`);
+          out.partial = true;
+          page.cleanup();
+          if (!chars) continue;
+        } else if (chars < OCR_MIN_CHARS) {
           progress?.(`page ${p} of ${pdf.numPages} (scanned, reading with OCR)`);
           const viewport = page.getViewport({ scale: 2.2 });
           const canvas = document.createElement('canvas');
@@ -267,7 +273,8 @@
 
   /* ---------------- DOCX (zip + XML, no library) ---------------- */
 
-  async function unzipEntry(buf, wanted) {
+  /** One entry of the zip as text; { bytes: true } as a Uint8Array (v1.199: a Word file's pictures). */
+  async function unzipEntry(buf, wanted, { bytes: asBytes = false } = {}) {
     const dv = new DataView(buf);
     // End of central directory record: search backwards for its signature.
     let eocd = -1;
@@ -292,10 +299,10 @@
         const lExtraLen = dv.getUint16(localOff + 28, true);
         const start = localOff + 30 + lNameLen + lExtraLen;
         const bytes = new Uint8Array(buf, start, csize);
-        if (method === 0) return dec.decode(bytes);
+        if (method === 0) return asBytes ? bytes.slice() : dec.decode(bytes);
         if (method !== 8) throw new Error('This .docx uses an unsupported compression method.');
         const stream = new Blob([bytes]).stream().pipeThrough(new DecompressionStream('deflate-raw'));
-        return new Response(stream).text();
+        return asBytes ? new Uint8Array(await new Response(stream).arrayBuffer()) : new Response(stream).text();
       }
       p += 46 + nameLen + extraLen + commentLen;
     }
@@ -421,11 +428,11 @@
 
   /* ---------------- entry point ---------------- */
 
-  async function extract(file, name, progress) {
+  async function extract(file, name, progress, opts = {}) {
     const kind = kindOf(name);
     if (!kind) throw new Error(supportMessage(name));
     let result;
-    if (kind === 'pdf') result = await extractPdf(file, progress);
+    if (kind === 'pdf') result = await extractPdf(file, progress, opts);
     else if (kind === 'docx') result = await extractDocx(file);
     else if (kind === 'image') result = await extractImage(file, progress);
     else if (kind === 'sheet') result = await extractSheet(file, name, progress);

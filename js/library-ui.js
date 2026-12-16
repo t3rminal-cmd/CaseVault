@@ -8,11 +8,122 @@
   const L = () => root.CVLibrary;
   const textMemo = new Map();
 
-  /** Library files with their settings: [{ path, folder, name, size, modified, category, docType, always }]. */
-  async function items() {
+  /* v1.199: the go-bys: Word and PDF files in Other Files (USPIS, DEA, INET, Training, Other and your
+   * own folders), read where they are, never copied. Their path here is "@other/<folder>/<file>". */
+  const GOBY = '@other/';
+  const isGoBy = (path) => String(path || '').startsWith(GOBY);
+  const goByParts = (path) => { const p = path.slice(GOBY.length); const at = p.indexOf('/'); return { folder: p.slice(0, at), base: p.slice(at + 1) }; };
+  const readFileOf = (path) => { if (!isGoBy(path)) return Vault.readLibraryFile(path); const { folder, base } = goByParts(path); return Vault.readShared('other', folder, base); };
+  const WORD_PDF = /\.(docx|pdf)$/i;
+  const sigOf = (f) => `${f.size}|${f.modified}`;
+  const goByOff = () => ((Vault.data && Vault.data.settings.goByOff) || []);
+  const goByFolders = async () => [...Vault.OTHER_FOLDERS.map((f) => ({ name: f.name, label: f.label || f.name })), ...(await Vault.otherCustomFolders()).map((n) => ({ name: n, label: n }))];
+
+  /** The go-bys: [{ path, name, folder, folderLabel, size, modified, source: 'other', category, docType,
+   * ready (its text was read), empty (no text in it) }]. { all }: also in folders turned off. */
+  async function goBys({ all = false } = {}) {
+    const meta = await Vault.readLibraryMeta();
+    const off = goByOff();
+    const out = [];
+    for (const f of await goByFolders()) {
+      if (!all && off.includes(f.name)) continue;
+      const files = (await Vault.listShared('other', f.name)).filter((x) => WORD_PDF.test(x.base) && !x.base.startsWith('~$'));
+      // A certificate with its details filled in is a record of yours, not something to write like.
+      const certs = f.name === 'Training' && files.length ? await Vault.readTraining().catch(() => ({})) : {};
+      for (const x of files) {
+        const d = certs[x.base];
+        if (d && ['course', 'provider', 'date', 'hours', 'expires'].some((k) => d[k])) continue;
+        const path = `${GOBY}${f.name}/${x.base}`;
+        const m = meta.items[path] || {};
+        const ready = m.sig === sigOf(x);
+        const byName = L().guessDocType(x.base);
+        const cat = L().guessCategory(x.base);
+        out.push({ path, name: x.base, folder: f.name, folderLabel: f.label, size: x.size, modified: x.modified, source: 'other', always: false,
+          category: cat && cat !== 'directives' ? cat : 'other', docType: m.docType || (byName !== 'any' ? byName : (ready && m.readType) || 'any'), ready, empty: ready && !!m.empty });
+      }
+    }
+    return out;
+  }
+
+  /** Reads the go-bys that were not read yet, one after another in the background, and keeps their text
+   * on the SSD, so a scan is read with OCR only once. onStep() after each one. */
+  let reading = null;
+  const readFailed = new Set();
+  const stepListeners = new Set();
+  function readGoBys() {
+    if (reading) return reading;
+    const at = Vault.root;
+    reading = (async () => {
+      for (;;) {
+        const list = (await goBys()).filter((i) => !i.ready && !readFailed.has(`${i.path}|${sigOf(i)}`));
+        if (!list.length) return;
+        for (const it of list) {
+          if (Vault.root !== at || !Vault.data) return;
+          try {
+            const text = it.size > 80 * 1024 * 1024 ? '' : await textOf(it.path);
+            if (Vault.root !== at) return;
+            await setMeta(it.path, { sig: sigOf(it), readType: L().guessFromText(text), empty: text.trim().length < 40 }, { quiet: true });
+          } catch (err) {
+            if (FS.isDisconnectError(err) && err.name !== 'NotFoundError') return;
+            readFailed.add(`${it.path}|${sigOf(it)}`);
+            console.warn('Could not read a go-by', err);
+          }
+          for (const fn of stepListeners) fn();
+          await new Promise((r) => setTimeout(r, 30));
+        }
+      }
+    })().catch((err) => console.warn('Reading the go-bys stopped', err)).finally(() => { reading = null; });
+    return reading;
+  }
+
+  /* v1.199: templates are Word or PDF files. The .md and .txt ones from before become Word files: made,
+   * read back and compared word for word, and only then is the old file removed. One that doesn't come
+   * back the same stays as it is. */
+  const keptAsText = new Set();
+  let converting = null;
+  const wordsOf = (t) => String(t).split('\n').map((l) => l.replace(/^\s*(#{1,6}|[-*+>])\s+/, '')).join(' ').toLowerCase().replace(/[^\p{L}\p{N}]+/gu, '');
+  async function docxText(buf) {
+    const xml = await CVExtract.unzipEntry(buf, 'word/document.xml');
+    if (!xml) throw new Error('it has no document body');
+    const numbering = await CVExtract.unzipEntry(buf, 'word/numbering.xml').catch(() => null);
+    return CVDocxView.toTemplate(CVDocxView.parse(xml, numbering || ''));
+  }
+  function textToWord() {
+    if (converting) return converting;
+    converting = (async () => {
+      const list = (await Vault.listLibrary()).filter((f) => /\.(md|txt)$/i.test(f.name) && !keptAsText.has(f.path));
+      if (!list.length) return;
+      const meta = await Vault.readLibraryMeta();
+      for (const f of list) {
+        try {
+          const raw = await (await Vault.readLibraryFile(f.path)).text();
+          const text = /\.txt$/i.test(f.name) ? raw.split(/\r?\n/).join('\n\n') : raw;
+          const title = f.name.replace(/\.(md|txt)$/i, '');
+          const bytes = CVDocx.buildDocx(text, { title });
+          const back = await docxText(await new Blob([bytes]).arrayBuffer());
+          if (!raw.trim() || wordsOf(back) !== wordsOf(text)) { keptAsText.add(f.path); continue; }
+          const m = meta.items[f.path] || {};
+          const path = await Vault.saveLibraryFile(f.folder, `${title}.docx`, new File([bytes], `${title}.docx`));
+          const saved = await Vault.readLibraryFile(path);
+          if (!saved || wordsOf(await docxText(await saved.arrayBuffer())) !== wordsOf(text)) throw new Error('the Word file did not save correctly');
+          // form: it was written as a form with {{placeholders}}, so there is no old case in it to blank out.
+          await setMeta(path, { docType: m.docType || L().guessDocType(f.name), always: !!m.always, ...(/\{\{[^{}]+\}\}/.test(raw) ? { form: true } : {}) }, { quiet: true });
+          await Vault.deleteLibraryFile(f.path);
+        } catch (err) {
+          if (FS.isDisconnectError(err) && err.name !== 'NotFoundError') throw err;
+          keptAsText.add(f.path); console.warn(`Kept ${f.name} as it was`, err);
+        }
+      }
+    })().finally(() => { converting = null; });
+    return converting;
+  }
+
+  /** The files in Settings → Templates with their settings: [{ path, folder, name, size, modified, category, docType, always }]. */
+  async function libraryItems() {
     // v1.198: templates kept the old way (templates\\*.md) join the folders here.
     await Vault.adoptTemplates((name) => L().category(L().guessCategory(name) || 'other').folder)
       .catch((err) => { if (FS.isDisconnectError(err) && err.name !== 'NotFoundError') throw err; console.warn('Could not move the old templates', err); });
+    await textToWord();
     const [files, meta] = await Promise.all([Vault.listLibrary(), Vault.readLibraryMeta()]);
     return files.map((f) => {
       const cat = L().categoryOfFolder(f.folder);
@@ -20,11 +131,23 @@
       return { ...f, category: cat ? cat.key : 'other', docType: (cat && cat.type) || m.docType || L().guessDocType(f.name), always: !!m.always };
     });
   }
+  /** Everything the AI can learn from and a report can start from: the templates and the go-bys. */
+  async function items() {
+    const mine = await libraryItems();
+    return [...mine, ...(await goBys())];
+  }
 
-  async function setMeta(path, patch) {
-    const meta = await Vault.readLibraryMeta();
-    meta.items[path] = { ...(meta.items[path] || {}), ...patch };
-    await ui.Save.track('library', () => Vault.writeLibraryMeta(meta));
+  // One change at a time: the go-bys are read in the background while you work.
+  let metaChain = Promise.resolve();
+  function setMeta(path, patch, { quiet = false } = {}) {
+    const go = async () => {
+      const meta = await Vault.readLibraryMeta();
+      meta.items[path] = { ...(meta.items[path] || {}), ...patch };
+      await (quiet ? Vault.writeLibraryMeta(meta) : ui.Save.track('library', () => Vault.writeLibraryMeta(meta)));
+    };
+    const p = metaChain.then(go);
+    metaChain = p.catch(() => {});
+    return p;
   }
 
   /* ---------- v1.149: real names in examples ---------- */
@@ -126,14 +249,9 @@
 
   /** A file's text with its headings, bold, lists and tables (Word), or as it reads (PDF). */
   async function formattedText(path) {
-    const file = await Vault.readLibraryFile(path);
+    const file = await readFileOf(path);
     if (!file) throw new Error('that template is not there any more');
-    if (!/\.docx$/i.test(file.name)) return textOf(path);
-    const buf = await file.arrayBuffer();
-    const xml = await CVExtract.unzipEntry(buf, 'word/document.xml');
-    if (!xml) throw new Error('it has no document body');
-    const numbering = await CVExtract.unzipEntry(buf, 'word/numbering.xml').catch(() => null);
-    return CVDocxView.toTemplate(CVDocxView.parse(xml, numbering || ''));
+    return /\.docx$/i.test(file.name) ? docxText(await file.arrayBuffer()) : textOf(path);
   }
 
   /** The text a new report starts with: the template with the old case's details marked to fill, and
@@ -142,7 +260,7 @@
     const raw = await formattedText(path);
     if (!raw.trim()) throw new Error('no text was found in it. If it is a scan, save it from Word or a searchable PDF');
     // A form with {{placeholders}} made in CaseVault before v1.198 has no case in it.
-    const form = /\.md$/i.test(path) && /\{\{[^{}]+\}\}/.test(raw);
+    const form = (/\.md$/i.test(path) || !!((await Vault.readLibraryMeta()).items[path] || {}).form) && /\{\{[^{}]+\}\}/.test(raw);
     const { text, replaced } = form ? { text: raw, replaced: 0 } : blankOut(raw);
     return { replaced, text: CVDraft.fillTemplate(text, CVDraft.templateContext(caseObj, new Date(), Vault.data.settings.affiant, await CVClosingUI.templateExtra(caseObj))) };
   }
@@ -150,13 +268,16 @@
   const hasPlaceholders = async (path) => /\{\{\s*arrest\./i.test(await formattedText(path).catch(() => ''));
 
   /** What can start a report: everything but the directives. */
-  const READABLE = /\.(docx|pdf|md|txt)$/i;
+  const READABLE = /\.(docx|pdf|md|txt)$/i; // .md and .txt: only one that could not become Word
   async function templates() {
     return (await items()).filter((i) => i.category !== 'directives' && READABLE.test(i.name));
   }
   const titleOf = (name) => String(name).replace(/\.[^.]+$/, '');
   /** The templates as <optgroup>s by kind, for a <select>. */
-  const templateOptions = (list, selected = '') => L().CATEGORIES.map((c) => [c, list.filter((i) => i.category === c.key)]).filter(([, l]) => l.length)
+  const templateOptions = (list, selected = '') => [
+    ...L().CATEGORIES.map((c) => [c, list.filter((i) => i.source !== 'other' && i.category === c.key)]),
+    ...[...new Set(list.filter((i) => i.source === 'other').map((i) => i.folderLabel))].map((label) => [{ label: `Other Files → ${label}` }, list.filter((i) => i.source === 'other' && i.folderLabel === label && !i.empty)]),
+  ].filter(([, l]) => l.length)
     .map(([c, l]) => ui.h('optgroup', { label: c.label }, l.map((i) => ui.h('option', { value: i.path, selected: i.path === selected }, titleOf(i.name)))));
 
   /** A new report in a case from a template. -> its slug */
@@ -172,7 +293,7 @@
 
   /** The file's text, read once and kept in library/.cache on the SSD. */
   async function textOf(path) {
-    const file = await Vault.readLibraryFile(path);
+    const file = await readFileOf(path);
     if (!file) return '';
     const key = `${path}|${file.size}|${file.lastModified}`;
     if (textMemo.has(key)) return textMemo.get(key);
@@ -180,7 +301,7 @@
     if (text == null) {
       if (/\.(md|txt)$/i.test(file.name)) text = await file.text();
       else {
-        const out = await CVExtract.extract(file, file.name);
+        const out = await CVExtract.extract(file, file.name, undefined, isGoBy(path) ? { maxOcr: 30 } : {});
         text = (out.paragraphs || []).map((p) => p.text).join('\n\n');
       }
       await Vault.writeLibraryText(path, file.size, file.lastModified, text).catch(() => {});
@@ -212,17 +333,22 @@
    * and the few example passages closest to the question, names scrubbed. -> text block or ''.
    */
   async function relevantFor(query, { k = 3 } = {}) {
-    const list = await items().catch(() => []);
+    // v1.199: go-bys count once their text was read; the others are read in the background for next time.
+    const all = await items().catch(() => []);
+    if (all.some((i) => i.source === 'other' && !i.ready)) readGoBys();
+    const list = all.filter((i) => i.source !== 'other' || (i.ready && !i.empty));
     if (!list.length) return '';
     const dirs = await texts(list.filter((i) => i.category === 'directives' && i.always).map((i) => i.path)).catch(() => []);
-    const ex = await texts(list.filter((i) => (L().category(i.category) || {}).role === 'example').map((i) => i.path), null, { scrub: true }).catch(() => []);
-    const passages = ex.flatMap((d) => d.text.split(/\n\s*\n/).map((t) => t.trim()).filter((t) => t.length > 60).map((text) => ({ title: d.title, text })));
-    const picked = passages.length && root.CVText ? CVText.createIndex(passages).search(String(query || ''), k) : [];
+    // The closest passages first, then the names in those swapped, as found in their whole document.
+    const ex = await texts(list.filter((i) => (L().category(i.category) || {}).role === 'example').map((i) => i.path)).catch(() => []);
+    const passages = ex.flatMap((d, doc) => d.text.split(/\n\s*\n/).map((t) => t.trim()).filter((t) => t.length > 60).map((text) => ({ title: d.title, text, doc })));
+    const picked = (passages.length && root.CVText ? CVText.createIndex(passages).search(String(query || ''), k) : [])
+      .map((x) => ({ title: x.title, text: root.CVPii.redact(x.text, root.CVPii.scan(x.text, { known: termsFor(ex[x.doc].text) })).text }));
     const parts = [
       ...dirs.map((d) => `### Directive: ${d.title}\n${d.text.length > 1500 ? `${d.text.slice(0, 1480)} …[shortened]` : d.text}`),
       ...picked.map((x) => `### Example: ${x.title}\n${x.text}`),
     ];
-    return parts.length ? `## From the Library (how to write, and rules to follow; NOT facts of this case)\n${parts.join('\n\n')}` : '';
+    return parts.length ? `## From your templates and go-bys (how to write, and rules to follow; NOT facts of this case)\n${parts.join('\n\n')}` : '';
   }
 
   /* ---------------- Vault → Terminology (v1.183) ---------------- */
@@ -332,8 +458,23 @@
       return '';
     }
 
+    /** Dropped on a folder of Other Files: kept there, as anywhere else in Other Files. */
+    async function addGoBys(files, folder) {
+      const good = []; const bad = [];
+      for (const f of files) { const why = await problemWith(f); if (why) bad.push(`${f.name} ${why}.`); else good.push(f); }
+      if (bad.length) toast(`Not added: ${bad.slice(0, 3).join(' ')}${bad.length > 3 ? ` And ${bad.length - 3} more.` : ''}`, 'error', 12000);
+      if (!good.length) return;
+      try {
+        for (const f of good) await Save.track('shared:other', () => Vault.addShared('other', folder, f));
+        toast(`${good.length} file${good.length === 1 ? '' : 's'} added to Other Files${folder ? ` → ${folder}` : ''}.`, 'success', 4000);
+        openFolders.add(GOBY + folder);
+      } catch { /* reported by Save */ }
+      draw();
+    }
+
     // Kept exactly as it is. The names found in it are swapped for placeholders each time it is read for Draft with AI or Ask AI (texts(), relevantFor()).
     async function add(files, key = null) {
+      if (isGoBy(key)) return addGoBys(files, key.slice(GOBY.length));
       const good = []; const bad = [];
       for (const f of files) { const why = await problemWith(f); if (why) bad.push(`${f.name} ${why}.`); else good.push(f); }
       if (bad.length) toast(`Not added: ${bad.slice(0, 3).join(' ')}${bad.length > 3 ? ` And ${bad.length - 3} more.` : ''}`, 'error', 12000);
@@ -365,13 +506,17 @@
     // One list of folders; the type list narrows them to what Draft with AI has of a document type.
     async function draw() {
       let list = [];
-      try { list = await items(); } catch (err) { if (FS.isDisconnectError(err)) return ui.onDriveLost(); }
+      let others = []; let folders = [];
+      try { list = await libraryItems(); [others, folders] = await Promise.all([goBys({ all: true }), goByFolders()]); } catch (err) { if (FS.isDisconnectError(err)) return ui.onDriveLost(); }
+      const off = goByOff();
+      const used = others.filter((i) => !off.includes(i.folder));
+      if (used.some((i) => !i.ready)) readGoBys();
       const examples = list.filter((i) => (L().category(i.category) || {}).role === 'example');
-      const cover = L().DOC_TYPES.filter(([k]) => k !== 'any').map(([k, label]) => [k, label, examples.filter((i) => i.docType === k).length]);
+      const cover = L().DOC_TYPES.filter(([k]) => k !== 'any').map(([k, label]) => [k, label, [...examples, ...used.filter((i) => !i.empty)].filter((i) => i.docType === k).length]);
       const typeSel = h('select', { class: 'lib-type-filter', 'aria-label': 'Show', title: 'How many examples Draft with AI has of each document type. Choose one to show only those.' },
-        h('option', { value: '' }, `All Types (${list.length} file${list.length === 1 ? '' : 's'})`),
+        h('option', { value: '' }, `All Types (${list.length + used.length} file${list.length + used.length === 1 ? '' : 's'})`),
         ...cover.map(([k, label, n]) => h('option', { value: k, selected: k === showType }, `${label}: ${n ? `${n} example${n === 1 ? '' : 's'}` : 'none yet'}`)));
-      typeSel.addEventListener('change', () => { showType = typeSel.value; if (showType) for (const i of examples) if (i.docType === showType) openFolders.add(i.category); draw(); });
+      typeSel.addEventListener('change', () => { showType = typeSel.value; if (showType) { for (const i of examples) if (i.docType === showType) openFolders.add(i.category); for (const i of used) if (i.docType === showType) openFolders.add(GOBY + i.folder); } draw(); });
       box.replaceChildren(h('div', { class: 'lib-coverage' }, ui.field('Show', typeSel)), ...L().CATEGORIES.map((cat) => {
         const rows = list.filter((i) => i.category === cat.key && (!showType || (cat.role === 'example' && i.docType === showType)));
         if (!rows.length && (cat.legacy || showType)) return '';
@@ -383,7 +528,51 @@
               h('span', { class: 'lib-folder-caret', 'aria-hidden': 'true' }, open ? '▾' : '▸')),
             cat.legacy ? null : h('button', { class: 'btn small ghost lib-folder-add', type: 'button', icon: 'plus-lg', title: `Add a Word or PDF file to ${cat.label}`, onclick: () => choose(cat.key) }, 'Add')),
           !open ? '' : rows.length ? h('ul', { class: 'lib-rows' }, rows.map((it) => row(it, cat))) : h('p', { class: 'muted small lib-empty' }, cat.hint));
-      }).filter(Boolean));
+      }).filter(Boolean), ...goByGroups(folders, others, off));
+    }
+
+    /** v1.199: the folders of Other Files: read where they are, each can be left out. */
+    function goByGroups(folders, others, off) {
+      const waiting = others.filter((i) => !i.ready && !off.includes(i.folder) && !readFailed.has(`${i.path}|${sigOf(i)}`)).length;
+      const groups = folders.map((f) => {
+        const key = GOBY + f.name;
+        const on = !off.includes(f.name);
+        const rows = others.filter((i) => i.folder === f.name && (!showType || i.docType === showType));
+        if (showType && !rows.length) return '';
+        const open = openFolders.has(key);
+        const use = h('input', { type: 'checkbox', checked: on, 'aria-label': `Use ${f.label} as go-bys` });
+        use.addEventListener('change', async () => {
+          const next = use.checked ? goByOff().filter((x) => x !== f.name) : [...new Set([...goByOff(), f.name])];
+          try { await Save.track('settings', () => Vault.updateSettings({ goByOff: next })); } catch { /* reported */ }
+          draw();
+        });
+        return h('div', { class: `lib-group lib-folder lib-goby${open ? ' open' : ''}${on ? '' : ' off'}`, 'data-kind': key },
+          h('div', { class: 'lib-folder-bar' },
+            h('button', { class: 'lib-folder-head', type: 'button', 'aria-expanded': String(open), title: `Other Files → ${f.label}`, onclick: () => { if (open) openFolders.delete(key); else openFolders.add(key); draw(); } },
+              ui.icon(open ? 'folder2-open' : 'folder'), h('span', { class: 'lib-goby-name' }, f.label), h('span', { class: 'muted small' }, `${rows.length} Word or PDF file${rows.length === 1 ? '' : 's'}`),
+              h('span', { class: 'lib-folder-caret', 'aria-hidden': 'true' }, open ? '▾' : '▸')),
+            h('label', { class: 'check-row small lib-goby-use', title: 'Off: the AI does not read this folder, and its files are not offered for a new report.' }, use, h('span', {}, 'Go-Bys')),
+            h('button', { class: 'btn small ghost lib-folder-add', type: 'button', icon: 'plus-lg', title: `Add a Word or PDF file to Other Files → ${f.label}`, onclick: () => choose(key) }, 'Add')),
+          !open ? '' : rows.length ? h('ul', { class: 'lib-rows' }, rows.map((it) => goByRow(it, on))) : h('p', { class: 'muted small lib-empty' }, 'No Word or PDF files here yet.'));
+      }).filter(Boolean);
+      if (!groups.length) return [];
+      return [h('div', { class: 'lib-goby-head' }, h('h4', {}, 'Go-Bys From Other Files'),
+        h('p', { class: 'muted small explain' }, 'Signed, approved or served documents you keep in Other Files on the Overview. They are read where they are, so there is nothing to copy. Draft with AI uses them before your templates.'),
+        waiting ? h('p', { class: 'small lib-goby-wait', role: 'status' }, `Reading ${waiting} file${waiting === 1 ? '' : 's'} in the background. A scan takes longer the first time. You can keep working.`) : null), ...groups];
+    }
+    function goByRow(it, on) {
+      const type = h('select', { class: 'lib-type', 'aria-label': `What ${it.name} is`, title: 'What this is an example of. Draft with AI picks examples of the document type you are writing.' },
+        L().DOC_TYPES.map(([k, label]) => h('option', { value: k, selected: k === it.docType }, label)));
+      type.addEventListener('change', () => setMeta(it.path, { docType: type.value }).catch(() => {}));
+      const state = !on ? '' : it.empty ? 'No text found' : it.ready ? '' : readFailed.has(`${it.path}|${sigOf(it)}`) ? 'Could not be read' : 'Not read yet';
+      const icon = (name, title, label, onclick) => h('button', { class: 'icon-btn', type: 'button', title, onclick }, ui.icon(name), h('span', { class: 'sr-only' }, label));
+      return h('li', { class: 'lib-row' },
+        h('button', { class: 'lib-name lib-open', type: 'button', title: `Open ${it.name} as it was saved`, onclick: () => view(it) }, ui.icon(fileIcon(it.name)), h('span', {}, it.name)),
+        h('span', { class: 'lib-picks' }, state ? h('span', { class: 'muted small lib-goby-state' }, state) : null, type),
+        h('span', { class: 'lib-acts' },
+          on && !it.empty ? h('button', { class: 'btn small ghost lib-use', type: 'button', icon: 'file-earmark-plus', title: 'Start a new report from it in the case you have open.', onclick: () => use(it) }, 'Use') : null,
+          icon('download', 'Save a copy of the file on this computer', `Download ${it.name}`, () => download(it)),
+          icon('eye', 'Show the text CaseVault reads from it', `Show the text of ${it.name}`, () => showText(it))));
     }
     const fileIcon = (name) => (/\.pdf$/i.test(name) ? 'file-earmark-pdf' : /\.docx?$/i.test(name) ? 'file-earmark-word' : /\.(xlsx|csv)$/i.test(name) ? 'file-earmark-spreadsheet' : /\.(jpe?g|png)$/i.test(name) ? 'file-earmark-image' : 'file-earmark-text');
 
@@ -435,7 +624,7 @@
 
     async function download(it) {
       try {
-        const file = await Vault.readLibraryFile(it.path);
+        const file = await readFileOf(it.path);
         if (!file) throw new Error('it is not there any more');
         if (window.showSaveFilePicker) {
           const handle = await window.showSaveFilePicker({ suggestedName: it.name });
@@ -454,8 +643,8 @@
      * page, Markdown formatted. Settings opens again at Templates after. */
     async function view(it) {
       const was = inSettings();
-      await ui.previewFile({ readFile: () => Vault.readLibraryFile(it.path), where: 'library', formatted: true,
-        pathText: `${Vault.root.name}\\library\\${it.path.split('/').join('\\')}` }, it.name);
+      await ui.previewFile({ readFile: () => readFileOf(it.path), where: 'library', formatted: true,
+        pathText: `${Vault.root.name}\\${isGoBy(it.path) ? `shared\\other\\${it.folder ? `${it.folder}\\` : ''}${it.name}` : `library\\${it.path.split('/').join('\\')}`}` }, it.name);
       backTo(was);
     }
 
@@ -469,6 +658,15 @@
       await d;
       backTo(was);
     }
+
+    // While the go-bys are read, the list keeps up (every few seconds, and not under an open list).
+    let due = null;
+    const onStep = () => {
+      if (!box.isConnected) { stepListeners.delete(onStep); return; }
+      if (due) return;
+      due = setTimeout(() => { due = null; if (!box.isConnected) return; if (box.contains(document.activeElement) && document.activeElement.tagName === 'SELECT') onStep(); else draw(); }, 2500);
+    };
+    stepListeners.add(onStep);
 
     draw();
     const section = h('section', { 'data-section': 'library' },
@@ -541,5 +739,5 @@
 
   function init(kit) { ui = kit; }
 
-  root.CVLibraryUI = { init, items, texts, librarySection, behaviorSection, termsSection, languageSection, relevantFor, addFromReport, scrubScan, templates, templateOptions, templateText, startReport, saveAsWord, blankOut, hasPlaceholders };
+  root.CVLibraryUI = { init, items, texts, librarySection, behaviorSection, termsSection, languageSection, relevantFor, addFromReport, scrubScan, goBys, readGoBys, templates, templateOptions, templateText, startReport, saveAsWord, blankOut, hasPlaceholders };
 })(this);

@@ -22,7 +22,7 @@
 'use strict';
 
 const Vault = (() => {
-  const APP_VERSION = '1.198.0';
+  const APP_VERSION = '1.199.0';
   const SCHEMA = 1;
   const OPERATIONS_VERSION = 1; // v1.46: Operations are records; cases link to one by operationId
   const DATA_DIR = 'CaseVault-Data';
@@ -1524,7 +1524,9 @@ const Vault = (() => {
   }
   async function readShared(key, folder, base) { return FS.getFile(await sharedDir(key, folder), base); }
   async function deleteShared(key, folder, base) {
+    const gone = key === 'other' ? await readShared(key, folder, base).catch(() => null) : null;
     await FS.remove(await sharedDir(key, folder), base);
+    if (gone) await dropLibraryText(`@other/${folder}/${base}`, gone.size, gone.lastModified);
     // v1.140: a certificate's details go with it.
     if (key === 'other' && folder === 'Training') { const m = await readTraining(); if (m[base]) { delete m[base]; await saveTraining(m); } }
   }
@@ -1969,7 +1971,10 @@ const Vault = (() => {
     const last = names[names.length - 1];
     if (!force && last && Date.now() - stampTime(last) < VERSION_EVERY_MS) return;
     if (last && (await FS.readText(vdir, last)) === text) return;
-    await FS.writeText(vdir, `${versionStamp()}.md`, text);
+    // v1.199: two versions within the same millisecond keep their own names (the second replaced the first).
+    let stamp = versionStamp();
+    while (names.includes(`${stamp}.md`)) stamp = new Date(stampTime(`${stamp}.md`) + 1).toISOString().replace(/[:.]/g, '-');
+    await FS.writeText(vdir, `${stamp}.md`, text);
     for (const old of names.slice(0, Math.max(0, names.length + 1 - VERSION_KEEP))) await FS.remove(vdir, old).catch(() => {});
   }
   /** Newest first: [{ name, at, size }] */
@@ -2207,7 +2212,9 @@ const Vault = (() => {
   async function deleteLibraryFile(path) {
     const parts = libParts(path);
     const dir = await libraryDir(parts.slice(0, -1), false);
+    const gone = dir ? await FS.getFile(dir, parts[parts.length - 1]).catch(() => null) : null;
     if (dir) await FS.remove(dir, parts[parts.length - 1]);
+    if (gone) await dropLibraryText(path, gone.size, gone.lastModified);
   }
 
   async function moveLibraryFile(path, toFolder) {
@@ -2235,6 +2242,15 @@ const Vault = (() => {
       if (FS.isDisconnectError(err)) throw err;
       return null;
     }
+  }
+
+  /** v1.199: the text kept for a file goes when the file is deleted. */
+  async function dropLibraryText(path, size, modified) {
+    try {
+      const dir = await libraryDir(['.cache'], false);
+      const name = cacheKey(path.replace(/\//g, '__'), size, modified);
+      if (dir && (await FS.exists(dir, name))) await FS.remove(dir, name);
+    } catch (err) { if (FS.isDisconnectError(err) && err.name !== 'NotFoundError') throw err; }
   }
 
   async function writeLibraryText(path, size, modified, text) {

@@ -4,6 +4,10 @@ What each earlier version of CaseVault added or changed, newest first. The main 
 
 The day-to-day "What's new" notes are in [WHATS-NEW.md](WHATS-NEW.md) (the latest few also in [docs/USING-CASEVAULT.md](../docs/USING-CASEVAULT.md)).
 
+## Features (v1.198)
+
+- Templates and the Library are one section: drop in finished Word or PDF documents (vehicle, house, electronic and person warrants, subpoenas, preservation letters, case summaries, reports, directives, other). Each one starts new reports and teaches Draft with AI.
+
 ## Features (v1.197)
 
 - The Narrative Helper opens in its own window and keeps working while you use the rest of CaseVault; its button says Begin.
