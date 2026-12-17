@@ -129,6 +129,7 @@ From v1.46 an **Operation** is its own record, and cases are linked to it.
 - **An Operation's page** shows its fields (**Edit Operation** changes them; renaming it renames it on every case) and its **Files**: the cases linked to it, each with **Details**, **Reports** and **Files**, and **Move Case**. **New Case in this Operation** creates a case in General Files and links it; **Add Existing Case** links cases from General Files (a case already in another Operation is shown greyed out: move it with **Move Case** instead).
 - **A case is in no Operation or in one.** Nothing is ever copied: the Operation's Files are only a view of the cases linked to it. On a case's **Details** tab, the bar at the top shows the Operation it's in (or *General Files: not in an Operation*), with **Move Case**.
 - **Move Case** (v1.50; it replaced *Assign to…* and *Unlink*) opens a box listing **General Files (independent case)** and every Operation. Pick one and press **Move**: a case in General Files goes into an Operation, a case in an Operation goes to another one or back to General Files as an independent case. The case and all its files stay where they are on the SSD; only where it's listed changes.
+- **Several cases at once** (v1.202): **Move or Close Cases** on an Operation's page, or **Move Cases** in General Files. Tick the cases (or **Select All**), choose where they go under **Move Them To** (General Files, an Operation, or **A New Mission…**) and press **Move**. From an Operation you can also tick **Then close the cases not ticked, and the Mission**; the usual closing box opens for them, and nothing closes until you press Close there. To close everything without moving anything, tick only that box. Closed and archived cases stay where they are.
 - **Delete Operation** (on the Operation's page) asks: *Are you sure you want to delete this Operation? The Operation and its Files folder will be removed. All associated cases and files will be preserved and will remain available in General Files as independent cases.* Only the Operation goes; every case (archived ones too) and every file stays.
 - **Case Number** and **Subject Name**: every case has a Case Number (shown large) with the Subject Name under it. No two cases can have the same Case Number (archived cases count): New Case and the Details tab refuse a number that's taken. Several cases can have the same subject: New Case asks *This subject already has another case. Is this a new case number for the same subject?* (**Continue and create new case** or **Cancel**), and points out a **Possible match** when a subject's name is close to another one (one or two letters apart, or the same words in another order). Nothing is ever merged.
 - **Opening a vault made before v1.46** (once, by itself): vault.json is backed up first (Vault → Backups), then cases that share a Title become an Operation named after it (its number is the cases' File Number, or OP-001 and so on), and a case with a Title of its own stays independent in General Files. Each case's Subject Name is taken from its first suspect (blank shows *No subject yet*). Case Numbers already used twice are flagged in General Files (*Duplicate*) and on the Details tab, never changed.
@@ -217,6 +218,12 @@ It saves on its own as you type (and with the **Save** button) to `arrest.json` 
 
 The **Overview** screen (click **CaseVault** at the top left) shows counts by status, the next deadline for each active case, and recently updated cases.
 
+### What's new in v1.202
+
+- **Move or Close Cases.** On an Operation's page, tick as many open cases as you want and send them to General Files, another Operation or a new one. **Then close the cases not ticked, and the Mission** finishes the rest in the same step: you choose how each case ended first.
+- **Move Cases** in General Files does the same in the other direction: tick several independent cases and put them in an Operation, or a new one.
+- **Select Cases** (the ⋯ menu above the case list) can also move cases to General Files or a new Operation, and from one Operation to another.
+
 ### What's new in v1.201
 
 - **Rename a file** in Other Files or in Settings → Templates (the pencil on its row), for example to take a subject's name out of the lists. What CaseVault knows about the file goes with it, and a scan is not read again.
@@ -227,13 +234,6 @@ The **Overview** screen (click **CaseVault** at the top left) shows counts by st
 - **Summarize a Report and Combine Reports.** Two new tabs in the Narrative Helper. Paste one report, or several, and get one summary in time order, in the third person, with somebody or something named for every action.
 - **Nothing disappears quietly.** Under the summary: where the reports disagree, what nobody is named for, and everything that was cut, each with **Put Back**.
 - **Write Like.** Choose one of your own documents for the tone, for example a signed warrant in Other Files.
-
-### What's new in v1.199
-
-- **Other Files are go-bys.** The Word and PDF files you keep in **Other Files** (USPIS, DEA, INET, Training, Other and your own folders) now teach Draft with AI and can start a new report. Just put signed, approved or served documents there. They are read where they are.
-- **Templates are Word or PDF.** Old `.txt` and `.md` templates are converted to Word. Each is checked word for word before the old file is removed; one that doesn't come out the same is left as it was.
-- **Word files open with their pictures.** Photos, seals and the letterhead show when you open a Word file in CaseVault, in Templates, Other Files and case files. PDFs already did.
-- **Deleted means deleted.** The text CaseVault kept for a template or go-by now goes when you delete the file.
 
 ### Earlier versions
 

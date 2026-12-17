@@ -4,6 +4,13 @@ The day-to-day notes for each earlier version, newest first (moved here from [do
 
 Some notes describe things later versions changed or removed (the Quick Links bar, the sidebar's Closed and Archived area, "Vault" before it became Settings).
 
+## What's new in v1.199
+
+- **Other Files are go-bys.** The Word and PDF files you keep in **Other Files** (USPIS, DEA, INET, Training, Other and your own folders) now teach Draft with AI and can start a new report. Just put signed, approved or served documents there. They are read where they are.
+- **Templates are Word or PDF.** Old `.txt` and `.md` templates are converted to Word. Each is checked word for word before the old file is removed; one that doesn't come out the same is left as it was.
+- **Word files open with their pictures.** Photos, seals and the letterhead show when you open a Word file in CaseVault, in Templates, Other Files and case files. PDFs already did.
+- **Deleted means deleted.** The text CaseVault kept for a template or go-by now goes when you delete the file.
+
 ## What's new in v1.198
 
 - **Templates: drop in a finished document.** Settings → Templates takes your finished Word or PDF files as they are. There is a folder for each kind: **Vehicle Warrant**, **House Warrant**, **Electronic Warrant**, **Person Warrant**, **Subpoena**, **Preservation Letter**, **Case Summary**, **Reports**, **Directives** and **Other**. Files are sorted by name, or drop one on its folder.

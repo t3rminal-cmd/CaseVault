@@ -3,11 +3,8 @@
 'use strict';
 const test = require('node:test');
 const assert = require('node:assert');
-const fs = require('fs');
-const path = require('path');
 const { load, get } = require('./helpers/load-app.js');
 const { MemDirectoryHandle } = require('./helpers/mem-fs.js');
-const read = (f) => fs.readFileSync(path.join(__dirname, '..', f), 'utf8');
 
 test('renaming a file of Other Files and a template', async () => {
   globalThis.location = new URL('http://127.0.0.1:8517/');
@@ -54,9 +51,4 @@ test('renaming a file of Other Files and a template', async () => {
   assert.strictEqual(await Vault.renameLibraryFile(t, 'House Warrant 1'), 'House Warrant/House Warrant 1.docx');
   assert.deepStrictEqual((await Vault.listLibrary()).map((x) => x.path), ['House Warrant/House Warrant 1.docx']);
   Vault.close();
-});
-
-test('the version', () => {
-  assert.match(read('js/vault.js'), /const APP_VERSION = '1\.201\.0'/);
-  assert.match(read('sw.js'), /const VERSION = '1\.201\.0'/);
 });

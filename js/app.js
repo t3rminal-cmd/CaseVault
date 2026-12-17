@@ -2460,6 +2460,9 @@
         ...(op.later || []).map((l) => h('p', { class: 'op-later' }, l))) : null, // v1.180: an arrest made later on a case it carried on in
       // v1.74: plain headers; the explanations sit under each section, small.
       h('div', { class: 'section-head op-files-head' }, h('h2', { class: 'section-title caps' }, 'Case Numbers'), h('div', { class: 'spacer' }),
+        members.some((x) => !isArchivedEntry(x) && x.status !== 'Closed') ? h('button', { class: 'btn op-move-btn', type: 'button', icon: 'folder-symlink', title: 'Tick several cases to move to General Files or another Mission, and close the rest', onclick: async () => {
+          try { if (await moveCasesDialog(op)) { if (location.hash === `#/operation/${encodeURIComponent(op.id)}`) redraw(); else renderCaseList(); } } catch (err) { if (FS.isDisconnectError(err)) onDriveLost(); else toast(err.message, 'error', 8000); }
+        } }, 'Move or Close Cases') : null,
         h('button', { class: 'btn', type: 'button', icon: 'link-45deg', onclick: async () => { if (await addExistingDialog(op)) redraw(); } }, 'Add Existing Case'),
         h('button', { class: 'btn primary', type: 'button', icon: 'plus-lg', onclick: () => newCase({ operationId: op.id }) }, 'New Case in this Mission')),
       members.length ? progressBox : null,
@@ -2591,6 +2594,7 @@
         h('div', { class: 'page-title' }, h('h1', {}, 'General Files'), h('div', { class: 'muted small' }, 'Every case, in a Mission or not. A Mission only links cases; they are always kept here.')),
         h('div', { class: 'spacer' }),
         h('a', { class: 'btn', href: '#/operations', icon: 'op-folder' }, 'Missions'),
+        h('button', { class: 'btn gen-move-btn', type: 'button', icon: 'folder-symlink', title: 'Tick several cases to move into a Mission, or a new one', onclick: async () => { try { if (await moveCasesDialog()) redraw(); } catch (err) { if (FS.isDisconnectError(err)) onDriveLost(); else toast(err.message, 'error', 8000); } } }, 'Move Cases'),
         // v1.146: group related independent cases under a name (not an Operation).
         h('button', { class: 'btn', type: 'button', icon: 'person-badge', title: 'Group related independent cases under a name you give it', onclick: async () => { const n = await caseGroupDialog(); if (n) location.hash = `#/group/${CVRoute.enc(n)}`; } }, 'New Case Group'),
         h('button', { class: 'btn primary', type: 'button', icon: 'plus-lg', onclick: () => newCase() }, 'New Case')),
@@ -3324,6 +3328,108 @@
       if (err && err.name === 'ValidationError') toast(err.message, 'error', 7000);
       return false;
     }
+  }
+
+  /* v1.202: Move or Close Cases: tick as many cases as you want, say where they go (General Files, a
+   * Mission or a new one), and, from a Mission's page, whether the ones left are closed with the
+   * Mission. Nothing moves on the SSD; only where a case is listed changes. */
+  const NEW_MISSION = '+new';
+  /** Moves several cases. to: '' (General Files) or a Mission's id. -> { moved, failed: [text] } */
+  async function moveCases(list, to, onStep = () => {}) {
+    await Save.flushAll();
+    let moved = 0; const failed = [];
+    for (const [i, c] of list.entries()) {
+      onStep(i + 1);
+      const cur = opOf(Vault.data.cases.find((x) => x.id === c.id));
+      if ((cur ? cur.id : '') === to) continue;
+      try {
+        if (cur) await Save.track(`link:${c.id}`, () => Vault.unlinkCase(c.id));
+        if (to) { await Save.track(`link:${c.id}`, () => Vault.assignCase(c.id, to)); await mergeIntoOperation(c.id).catch((err) => { if (FS.isDisconnectError(err)) throw err; }); }
+        moved += 1;
+      } catch (err) {
+        if (FS.isDisconnectError(err)) throw err;
+        const now = opOf(Vault.data.cases.find((x) => x.id === c.id));
+        failed.push(`${c.number || 'No case number'}: ${err.message} It is in ${now ? opLabel(now) : 'General Files'}.`);
+      }
+      if (state.caseObj && state.caseObj.id === c.id) state.caseObj = null; // read again on the next draw
+    }
+    return { moved, failed };
+  }
+  /** from: a Mission, or null for General Files. -> true when something changed. */
+  async function moveCasesDialog(from = null) {
+    const list = Vault.data.cases.filter((c) => !isArchivedEntry(c) && c.status !== 'Closed' && (from ? c.operationId === from.id : !opOf(c))).sort(byNumber);
+    if (!list.length) { toast(from ? 'This Mission has no open cases.' : 'There are no open cases in General Files.', 'info'); return false; }
+    const ops = Vault.listOperations().filter((o) => o.status !== 'Closed' && (!from || o.id !== from.id)).sort((a, b) => byFileNumber(a.number, b.number) || a.name.localeCompare(b.name));
+    const want = await openDialog((close) => {
+      const picked = new Set();
+      const count = h('span', { class: 'muted small', 'aria-live': 'polite' });
+      const rows = list.map((c) => {
+        const cb = h('input', { type: 'checkbox', value: c.id, 'aria-label': `Select case ${c.number || 'with no number'}` });
+        cb.addEventListener('change', () => { if (cb.checked) picked.add(c.id); else picked.delete(c.id); sync(); });
+        return { c, cb, row: h('label', { class: 'bulk-row' }, cb, h('strong', {}, c.number || 'No case number'), h('span', { class: 'muted small' }, subj(c) || 'No subject yet'), statusPill(c.status)) };
+      });
+      const all = h('button', { type: 'button', class: 'btn small mv-all', onclick: () => { const on = picked.size < list.length; for (const r of rows) { r.cb.checked = on; if (on) picked.add(r.c.id); else picked.delete(r.c.id); } sync(); } });
+      const q = h('input', { type: 'search', placeholder: 'Find by case number or subject', 'aria-label': 'Find cases', hidden: list.length < 9 });
+      q.addEventListener('input', () => { const t = q.value.trim().toLowerCase(); for (const r of rows) r.row.hidden = !!t && !`${r.c.number} ${subj(r.c)}`.toLowerCase().includes(t) && !r.cb.checked; });
+      const dest = h('select', { 'aria-label': 'Move them to' }, h('option', { value: '?' }, 'Choose where…'),
+        from ? h('option', { value: '' }, 'General Files (independent cases)') : null, h('option', { value: NEW_MISSION }, 'A New Mission…'),
+        ops.map((o) => h('option', { value: o.id }, opLabel(o))));
+      dest.addEventListener('change', () => sync());
+      const closeRest = h('input', { type: 'checkbox' });
+      closeRest.addEventListener('change', () => sync());
+      const restText = h('span', {});
+      const ok = h('button', { class: 'btn primary', type: 'submit', icon: 'folder-symlink' });
+      const sync = () => {
+        const n = picked.size; const left = list.length - n;
+        count.textContent = n ? `${n} of ${list.length} ticked` : 'None ticked';
+        all.textContent = n < list.length ? 'Select All' : 'Select None';
+        restText.textContent = left ? `Then close the ${left === 1 ? 'case' : `${left} cases`} not ticked, and the Mission` : 'Then close the Mission (no open cases stay in it)';
+        ok.disabled = !(n && dest.value !== '?') && !(from && !n && closeRest.checked);
+        ok.lastChild.textContent = !n && from && closeRest.checked ? 'Close the Mission' : `Move ${n ? plural(n, 'Case') : 'Cases'}${from && closeRest.checked ? ' and Close' : ''}`;
+        ok.title = ok.disabled ? 'Tick at least one case and choose where it goes.' : '';
+      };
+      ok.append(' ', h('span', {}));
+      sync();
+      return h('form', { class: 'bulk-dialog mv-dialog', onsubmit: (e) => { e.preventDefault(); if (!ok.disabled) close({ ids: [...picked], to: dest.value, closeRest: !!from && closeRest.checked }); } },
+        h('h2', { icon: 'folder-symlink', 'data-keep-case': 'true' }, from ? `Move or Close Cases: ${opLabel(from)}` : 'Move Cases From General Files'),
+        h('p', { class: 'muted small explain' }, 'Tick the cases to move. Their files stay where they are on the SSD; only where they are listed changes.'),
+        h('div', { class: 'bulk-top' }, all, count, h('div', { class: 'spacer' }), q),
+        h('div', { class: 'bulk-list' }, rows.map((r) => r.row)),
+        h('div', { class: 'mv-dest' }, field('Move Them To', dest)),
+        from ? h('label', { class: 'check-row mv-rest' }, closeRest, restText) : null,
+        from ? h('p', { class: 'muted small' }, 'You choose how each case ended before anything is closed.') : null,
+        CVKit.cancelRow(h, () => close(null), ok));
+    });
+    if (!want) return false;
+    let { to } = want;
+    if (want.ids.length && to === NEW_MISSION) {
+      const op = await operationDialog(); // before anything moves: Cancel here leaves every case where it was
+      if (!op) return false;
+      to = op.id;
+    }
+    let changed = false;
+    if (want.ids.length) {
+      const note = toast('Moving…', 'info', 600000);
+      let got;
+      try { got = await moveCases(want.ids.map((id) => list.find((c) => c.id === id)), to, (i) => { note.textContent = `Moving ${i} of ${want.ids.length}…`; }); } catch (err) { if (FS.isDisconnectError(err)) onDriveLost(); else toast(`Stopped: ${err.message}`, 'error', 8000); return true; } finally { note.remove(); }
+      changed = got.moved > 0;
+      if (got.moved) toast(`${plural(got.moved, 'case')} moved to ${to ? opLabel(Vault.getOperation(to)) : 'General Files'}.`, 'success', 5000);
+      if (got.failed.length) { toast(`Not moved: ${got.failed.join(' ')}${want.closeRest ? ' Nothing was closed.' : ''}`, 'error', 15000); return changed; }
+    }
+    if (want.closeRest) {
+      const left = Vault.operationMembers(from.id).filter((x) => !isArchivedEntry(x) && x.status !== 'Closed');
+      if (left.length) {
+        // Closing shows the case it closed; come back to the Mission. Not when it went to fill in the arrest report.
+        const here = `#/operation/${encodeURIComponent(from.id)}`;
+        if (await CVClosingUI.closeCaseDialog(await Vault.getCase(left[0].id), { operation: left })) { changed = true; if (location.hash !== here) location.hash = here; }
+      }
+      else {
+        const op = Vault.getOperation(from.id);
+        if (op && op.status !== 'Closed') { await Save.track(`op:${op.id}`, () => Vault.updateOperation(op.id, { status: 'Closed', end: op.end || today() })); toast(`${opLabel(op)} is closed.`, 'success', 5000); }
+        changed = true;
+      }
+    }
+    return changed;
   }
 
   /* v1.54: fold a section away with the button in its heading (▾ / ▸). Which ones are folded is a
@@ -4698,7 +4804,7 @@
       });
       const all = h('button', { type: 'button', class: 'btn small', onclick: () => { const on = picked.size < open.length; boxes.forEach((b) => { const cb = b.querySelector('input'); cb.checked = on; cb.dispatchEvent(new Event('change')); }); } }, 'Select All');
       const groupName = h('input', { maxlength: 80, placeholder: 'Case Group name', 'aria-label': 'Case Group name', list: 'bulk-groups' });
-      const opSel = h('select', { 'aria-label': 'Mission' }, h('option', { value: '' }, 'Pick a Mission'), ops.map((o) => h('option', { value: o.id }, CVOperation.opLabel(o))));
+      const opSel = h('select', { 'aria-label': 'Move to' }, h('option', { value: '' }, 'Choose where…'), h('option', { value: GENERAL }, 'General Files'), h('option', { value: NEW_MISSION }, 'A New Mission…'), ops.map((o) => h('option', { value: o.id }, CVOperation.opLabel(o))));
       const need = (fn) => () => { if (!picked.size) { toast('Select at least one case.', 'error'); return; } fn(); };
       return h('div', { class: 'bulk-dialog' },
         h('h2', { icon: 'card-checklist' }, 'Select Cases'),
@@ -4709,7 +4815,7 @@
           h('button', { class: 'btn', type: 'button', icon: 'pin-angle', onclick: need(() => close({ act: 'pin' })) }, 'Pin'),
           h('button', { class: 'btn', type: 'button', icon: 'pin-angle', onclick: need(() => close({ act: 'unpin' })) }, 'Unpin'),
           h('span', { class: 'bulk-pair' }, groupName, h('button', { class: 'btn', type: 'button', icon: 'folder', onclick: need(() => { if (!groupName.value.trim()) return toast('Type the Case Group name.', 'error'); close({ act: 'group', name: groupName.value.trim() }); }) }, 'Put in Case Group')),
-          ops.length ? h('span', { class: 'bulk-pair' }, opSel, h('button', { class: 'btn', type: 'button', icon: 'op-folder', onclick: need(() => { if (!opSel.value) return toast('Pick the Mission.', 'error'); close({ act: 'mission', op: opSel.value }); }) }, 'Move to Mission')) : null,
+          h('span', { class: 'bulk-pair' }, opSel, h('button', { class: 'btn', type: 'button', icon: 'op-folder', onclick: need(() => { if (!opSel.value) return toast('Choose where the cases go.', 'error'); close({ act: 'mission', op: opSel.value }); }) }, 'Move')),
           h('button', { class: 'btn danger-ghost', type: 'button', icon: 'archive', onclick: need(() => close({ act: 'archive' })) }, 'Archive…')),
         h('div', { class: 'dialog-actions' }, h('button', { class: 'btn', type: 'button', onclick: () => close(null) }, 'Cancel')));
     });
@@ -4727,8 +4833,12 @@
         for (const c of free) await Save.track(`case:${c.id}`, () => Vault.setSuspectGroup(c.id, res.name));
         toast(`${plural(free.length, 'case')} put in the Case Group ${res.name}.${free.length < cases.length ? ` ${plural(cases.length - free.length, 'case')} in a Mission stayed there.` : ''}`, 'success', 6000);
       } else if (res.act === 'mission') {
-        for (const c of cases) if (c.operationId !== res.op) await Save.track(`case:${c.id}`, () => Vault.assignCase(c.id, res.op));
-        toast(`${plural(cases.length, 'case')} moved to the Mission.`, 'success');
+        // v1.202: to General Files or a new Mission too; a case in another Mission moves (it stopped there).
+        let to = res.op === GENERAL ? '' : res.op;
+        if (to === NEW_MISSION) { const op = await operationDialog(); if (!op) return; to = op.id; }
+        const got = await moveCases(cases, to);
+        if (got.moved || !got.failed.length) toast(got.moved ? `${plural(got.moved, 'case')} moved to ${to ? opLabel(Vault.getOperation(to)) : 'General Files'}.` : 'The cases are already there.', got.moved ? 'success' : 'info', 5000);
+        if (got.failed.length) toast(`Not moved: ${got.failed.join(' ')}`, 'error', 15000);
       } else if (res.act === 'archive') {
         const reason = await openDialog((close) => {
           const pick = h('select', { 'aria-label': 'Reason' }, h('option', { value: '' }, 'Pick a reason'), Vault.ARCHIVE_FOLDERS.map(([k]) => h('option', { value: k }, Vault.archiveFolderName(k))), h('option', { value: 'other' }, Vault.archiveFolderName('other')));
@@ -4872,7 +4982,7 @@
   });
   drawSort();
   // v1.156: Select Cases: several cases at once (pin, Case Group, Mission, archive).
-  const bulkBtn = h('button', { id: 'btn-side-bulk', class: 'icon-btn', type: 'button', title: 'Select several cases to pin, group, move to a Mission or archive together', onclick: () => bulkDialog() }, I('card-checklist'), h('span', { class: 'sr-only' }, 'Select cases'));
+  const bulkBtn = h('button', { id: 'btn-side-bulk', class: 'icon-btn', type: 'button', title: 'Select several cases to pin, group, move or archive together', onclick: () => bulkDialog() }, I('card-checklist'), h('span', { class: 'sr-only' }, 'Select cases'));
   // v1.176: the order of the cases and Select Cases are in a ⋯ menu (used now and then), so the
   // icons along the top have room.
   sortBtn.className = 'side-more-item'; bulkBtn.className = 'side-more-item';
