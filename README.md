@@ -15,11 +15,9 @@ An offline, browser-based case file manager that stores everything on your own e
 
 The app detects the browser and picks the mode by itself. The data format on the SSD is identical in both.
 
-## What's New in v1.199
+## What's New in v1.200
 
-- The Word and PDF files in Other Files (USPIS, DEA, INET, Training, Other) are go-bys: Draft with AI learns from them and a new report can start from one, with nothing to copy.
-- Templates are Word or PDF files only; old text templates are converted to Word.
-- Word files open in CaseVault with their photos, seals and letterhead.
+- The Narrative Helper has Summarize a Report and Combine Reports: paste one or several reports and get one summary in time order, in the third person, with somebody named for every action, the source reports, and a list of what was cut.
 
 ## What CaseVault Does
 

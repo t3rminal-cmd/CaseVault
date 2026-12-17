@@ -37,7 +37,7 @@ const ok = (c, m) => console.log(c ? 'PASS' : 'FAIL', m);
   });
   await p.evaluate(async () => { await Vault.createCase({ number: 'EX-1940', subject: 'John Roe' }); await CVChecks.Engine.refresh(); });
   await p.evaluate(() => { location.hash = '#/x'; location.hash = '#/narrative'; });
-  await p.waitForSelector('.nh-page', { timeout: 15000 });
+  await p.waitForSelector('.nh-page', { timeout: 15000 }); await p.click('.nh-tab[data-view="edit"]'); // v1.200: its own tab
 
   // 1. Polish asks for readable paragraphs in time order, every fact, and not shorter.
   await p.click('.nh-mode[data-mode="polish"]');

@@ -4,6 +4,11 @@ The day-to-day notes for each earlier version, newest first (moved here from [do
 
 Some notes describe things later versions changed or removed (the Quick Links bar, the sidebar's Closed and Archived area, "Vault" before it became Settings).
 
+## What's new in v1.197
+
+- **The Narrative Helper has its own window.** It opens over CaseVault instead of taking over the page, so you can keep working on cases while the AI writes. Drag it by its title bar, resize it from the corner, make it fill the screen, or minimize it to a small bar that says **Writing…** and then **Done**. **Close** hides it; your text stays until CaseVault is closed or the SSD is removed.
+- **Begin instead of Polish.** The button that starts the AI now says **Begin** (Polish is still one of the modes above it).
+
 ## What's new in v1.196
 
 - **Tree is the case list's look.** The left list now shows folders like File Explorer: thin lines run from each folder to the Missions and cases in it, with no boxes, so it is clear which case belongs to which folder. The old look is still there: Options → Display → **Sidebar Style** → **Boxes** (or Color-Coded, or Labeled Sections).

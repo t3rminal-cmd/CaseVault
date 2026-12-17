@@ -10,6 +10,9 @@
  *                  left out (names, dates, times, amounts, weights), what it added that your text and
  *                  the case don't have ([CONFIRM: …]), and, for a warrant or subpoena, which of its
  *                  elements the text covers
+ * v1.200: Summarize a Report and Combine Reports (the first two tabs; the modes above are Edit Text):
+ * pasted reports come out as one summary in time order, in the third person, with somebody named for
+ * every action (js/drafts/report-summary.js does the work and the checking).
  * Facts From a Case lets the AI use a case's facts too. Use as Your Text runs another pass on the
  * result; Back puts the version before it back. Open a Report brings a report in on the left; Save to
  * a Case saves the polished text in a case's Reports. Nothing is kept on this PC: the text stays in
@@ -21,7 +24,12 @@
   let ui = null;
   const clean = (v) => String(v == null ? '' : v).trim();
   // What the page holds while the app is open (memory only, never on the PC's disk).
-  const state = { caseId: '', behavior: '', kind: '', prompt: '', mode: 'polish', src: '', out: '', versions: [], opened: null };
+  const state = { caseId: '', behavior: '', kind: '', prompt: '', mode: 'polish', src: '', out: '', versions: [], opened: null,
+    view: 'one', sum: null };
+  /* v1.200: the summaries: the pasted reports, what was read from them and what you chose. */
+  const newSum = () => ({ reports: [], length: 'standard', credit: null, like: null, key: '', read: null, picks: new Map(), mine: new Map(), put: new Set(), done: false, out: '', versions: [] });
+  const blankReport = () => ({ text: '', number: '', author: '', date: '', own: {} });
+  state.sum = newSum();
   const words = (t) => (clean(t).match(/\S+/g) || []).length;
   const openCases = () => (Vault.data.cases || []).filter((c) => !Vault.isArchived(c.id))
     .sort((a, b) => String(a.number || '').localeCompare(String(b.number || ''), undefined, { numeric: true }));
@@ -49,6 +57,7 @@
     if (!state.behavior) state.behavior = root.CVLibrary ? CVLibrary.defaultBehaviorId(settings) : '';
     if (!state.prompt) state.prompt = CVCopilot.POLISH_MODES[0].prompt;
     let ctrl = null;
+    if (state.view !== 'edit') return renderSummary(main);
 
     /* ---------- the prompt (top) ---------- */
     const prompt = h('textarea', { class: 'nh-prompt', rows: 2, maxlength: 1500, 'aria-label': 'What should the AI do?', placeholder: 'What should the AI do with your text? For example: "Combine these into one narrative in time order", "Cut it to one page for a search warrant affidavit"' });
@@ -252,45 +261,9 @@
       sync(); drawOpened(); drawChecks();
     };
 
-    /** Save the polished text in a case's Reports. */
-    const save = async () => {
-      const body = clean(out.value) ? out.value : '';
-      if (!body) { toast('There is no polished text to save yet.', 'info'); return; }
-      const cases = openCases();
-      if (!cases.length) { toast('There is no open case to save it to.', 'error'); return; }
-      const got = await openDialog((close) => {
-        const sel = h('select', { name: 'case', 'aria-label': 'Case', required: true },
-          ...cases.map((c) => h('option', { value: c.id, selected: c.id === (state.opened ? state.opened.caseId : state.caseId) }, caseLabel(c))));
-        const title = h('input', { name: 'title', maxlength: 120, required: true, 'aria-label': 'Report title', value: state.opened ? state.opened.title : 'Narrative' });
-        const over = h('input', { type: 'checkbox', checked: !!state.opened });
-        const overRow = h('label', { class: 'check nh-over' }, over, ` Save over "${state.opened ? state.opened.title : ''}"`);
-        const drawOver = () => { overRow.hidden = !state.opened || sel.value !== state.opened.caseId; };
-        sel.addEventListener('change', drawOver); drawOver();
-        return h('form', { class: 'nh-save-form', onsubmit: (e) => { e.preventDefault(); if (clean(title.value)) close({ id: sel.value, title: clean(title.value), over: !overRow.hidden && over.checked }); } },
-          h('h2', { icon: 'folder-plus' }, 'Save to a Case'),
-          h('p', { class: 'muted small' }, 'The polished text is saved in the case\'s Reports, on the SSD.'),
-          h('label', { class: 'field' }, h('span', {}, 'Case'), sel),
-          h('label', { class: 'field' }, h('span', {}, 'Title'), title),
-          overRow,
-          h('div', { class: 'dialog-actions' }, h('button', { class: 'btn', type: 'button', onclick: () => close(null) }, 'Cancel'), h('button', { class: 'btn primary', type: 'submit' }, 'Save')));
-      });
-      if (!got) return;
-      try {
-        const slug = got.over ? state.opened.slug : await Vault.newDraftSlug(got.id, got.title);
-        const meta = { ...(got.over ? state.opened.meta : { type: state.kind && CVLibrary.warrantType(state.kind) && CVLibrary.warrantType(state.kind).doc === 'affidavit' ? 'affidavit' : 'other' }), title: got.title, behavior: state.behavior || undefined };
-        const saved = await Vault.saveDraft(got.id, slug, meta, body);
-        state.opened = { caseId: got.id, slug, title: got.title, meta: saved };
-        drawOpened();
-        const t = toast(`Saved in ${caseLabel(caseOf(got.id))} → Reports as "${got.title}".`, 'success', 8000);
-        if (t) {
-          const go = h('button', { class: 'toast-undo', type: 'button' }, 'Open It');
-          go.addEventListener('click', () => { t.remove(); ui.go(got.id, 'reports', slug); });
-          t.append(' ', go);
-        }
-      } catch (err) { toast(`Could not save: ${err.message}`, 'error'); }
-    };
+    const save = () => saveToCase(out.value, drawOpened);
 
-    main.replaceChildren(h('div', { class: 'nh-page' },
+    main.replaceChildren(h('div', { class: 'nh-page' }, tabs(main, () => !!ctrl),
       h('div', { class: 'nh-head' }, h('h1', { icon: 'journal-text' }, 'Narrative Helper')),
       h('p', { class: 'muted small nh-intro' }, 'Paste your text on the left, say what you want at the top, and click Begin: the AI writes its version on the right. It takes facts only from your text and the case you choose, and marks anything else [CONFIRM: …]. Nothing is kept on this PC: save it to a case or copy it before you close CaseVault.'),
       h('section', { class: 'nh-promptbar cv-boxed' },
@@ -317,7 +290,296 @@
             h('span', { class: 'spacer' }),
             h('button', { class: 'btn primary nh-save', type: 'button', icon: 'folder-plus', onclick: save }, 'Save to a Case')),
           flags, checks))));
+    return undefined;
   }
+
+  /** Save the polished text in a case's Reports. */
+  async function saveToCase(value, drawOpened = () => {}, { title: named = 'Narrative', type: kindOf = '', fresh = false } = {}) {
+    const opened = fresh ? null : state.opened; // a summary never saves over a report that was opened to edit
+    const { h, toast, openDialog } = ui;
+    const body = clean(value) ? value : '';
+    if (!body) { toast('There is no text to save yet.', 'info'); return; }
+    const cases = openCases();
+    if (!cases.length) { toast('There is no open case to save it to.', 'error'); return; }
+    const got = await openDialog((close) => {
+      const sel = h('select', { name: 'case', 'aria-label': 'Case', required: true },
+        ...cases.map((c) => h('option', { value: c.id, selected: c.id === (opened ? opened.caseId : state.caseId) }, caseLabel(c))));
+      const title = h('input', { name: 'title', maxlength: 120, required: true, 'aria-label': 'Report title', value: opened ? opened.title : named });
+      const over = h('input', { type: 'checkbox', checked: !!opened });
+      const overRow = h('label', { class: 'check nh-over' }, over, ` Save over "${opened ? opened.title : ''}"`);
+      const drawOver = () => { overRow.hidden = !opened || sel.value !== opened.caseId; };
+      sel.addEventListener('change', drawOver); drawOver();
+      return h('form', { class: 'nh-save-form', onsubmit: (e) => { e.preventDefault(); if (clean(title.value)) close({ id: sel.value, title: clean(title.value), over: !overRow.hidden && over.checked }); } },
+        h('h2', { icon: 'folder-plus' }, 'Save to a Case'),
+        h('p', { class: 'muted small' }, 'The text is saved in the case\'s Reports, on the SSD.'),
+        h('label', { class: 'field' }, h('span', {}, 'Case'), sel),
+        h('label', { class: 'field' }, h('span', {}, 'Title'), title),
+        overRow,
+        h('div', { class: 'dialog-actions' }, h('button', { class: 'btn', type: 'button', onclick: () => close(null) }, 'Cancel'), h('button', { class: 'btn primary', type: 'submit' }, 'Save')));
+    });
+    if (!got) return;
+    try {
+      const slug = got.over ? opened.slug : await Vault.newDraftSlug(got.id, got.title);
+      const meta = { ...(got.over ? opened.meta : { type: !fresh && state.kind && CVLibrary.warrantType(state.kind) && CVLibrary.warrantType(state.kind).doc === 'affidavit' ? 'affidavit' : kindOf || 'other' }), title: got.title, behavior: state.behavior || undefined };
+      const saved = await Vault.saveDraft(got.id, slug, meta, body);
+      if (!fresh) state.opened = { caseId: got.id, slug, title: got.title, meta: saved };
+      drawOpened();
+      const t = toast(`Saved in ${caseLabel(caseOf(got.id))} → Reports as "${got.title}".`, 'success', 8000);
+      if (t) {
+        const go = h('button', { class: 'toast-undo', type: 'button' }, 'Open It');
+        go.addEventListener('click', () => { t.remove(); ui.go(got.id, 'reports', slug); });
+        t.append(' ', go);
+      }
+    } catch (err) { toast(`Could not save: ${err.message}`, 'error'); }
+  }
+
+  /* ---------- v1.200: Summarize a Report, Combine Reports ---------- */
+  const VIEWS = [['one', 'Summarize a Report', 'Paste one report: a shorter version in time order'], ['many', 'Combine Reports', 'Paste several reports: one summary of everything in them'], ['edit', 'Edit Text', 'Polish, tighten or rewrite your own text, as you ask']];
+  function tabs(main, working) {
+    const { h, toast } = ui;
+    return h('div', { class: 'nh-tabs', role: 'group', 'aria-label': 'What to do' }, ...VIEWS.map(([id, label, title]) => h('button', { class: `btn nh-tab${state.view === id ? ' on' : ''}`, type: 'button', 'aria-pressed': String(state.view === id), 'data-view': id, title,
+      onclick: () => { if (state.view === id) return; if (working()) { toast('Wait until the AI is done, or press Stop.', 'info'); return; } state.view = id; render(main); } }, label)));
+  }
+  /** You, as a report names its writer: title and last name, from My Profile. */
+  const myName = () => { const a = Vault.data.settings.affiant || {}; return clean(a.name) ? `${clean(a.title)} ${clean(a.name).split(' ').pop()}`.trim() : ''; };
+
+  function renderSummary(main) {
+    const { h, toast, confirmDialog } = ui;
+    const I = ui.icon;
+    const R = root.CVReportSummary;
+    const sum = state.sum;
+    const many = state.view === 'many';
+    let ctrl = null;
+    while (sum.reports.length < (many ? 3 : 1)) sum.reports.push(blankReport());
+    // One report has no source to tell apart; several do. Your own choice is kept.
+    const credit = () => (sum.credit == null ? many : sum.credit);
+    const using = () => (many ? sum.reports : sum.reports.slice(0, 1)).filter((r) => clean(r.text));
+
+    /* ---------- the reports (left) ---------- */
+    const list = h('div', { class: 'nh-reps' });
+    const count = h('span', { class: 'nh-count muted small', 'aria-live': 'polite' });
+    const outCount = h('span', { class: 'nh-count muted small', 'aria-live': 'polite' });
+    const out = h('textarea', { class: 'nh-out', 'aria-label': 'Summary', spellcheck: 'true', placeholder: 'The summary appears here. You can change it here too.' });
+    out.value = sum.out;
+    const srcText = () => using().map((r) => r.text).join('\n');
+    const sync = () => {
+      sum.out = out.value;
+      const n = using().length;
+      count.textContent = `${words(srcText())} words${many ? ` in ${n} report${n === 1 ? '' : 's'}` : ''}`;
+      outCount.textContent = lengthLine(srcText(), out.value);
+      backBtn.disabled = !sum.versions.length;
+    };
+    function repBox(r, i) {
+      const info = {};
+      const field = (key, label, hint) => {
+        const el = h('input', { type: 'text', maxlength: 80, value: key === 'date' && r.date ? R.fmtDate(r.date) : r[key], placeholder: hint, 'aria-label': `${label}, report ${i + 1}` });
+        el.addEventListener('input', () => { r.own[key] = !!clean(el.value); r[key] = key === 'date' ? R.isoDate(el.value) : clean(el.value); });
+        info[key] = el;
+        return h('label', { class: 'field' }, h('span', {}, label), el);
+      };
+      const text = h('textarea', { class: 'nh-rep-text', 'aria-label': `Report ${i + 1}`, placeholder: many ? `Paste report ${i + 1} here.` : 'Paste the report here.' });
+      text.value = r.text;
+      text.addEventListener('input', () => {
+        r.text = text.value;
+        const found = R.reportHeader(r.text);
+        // Written as "I" and no name in it: most likely your own report.
+        if (!found.author && R.firstPerson(r.text)) found.author = myName();
+        for (const k of ['number', 'author', 'date']) if (!r.own[k]) { r[k] = found[k]; info[k].value = k === 'date' ? R.fmtDate(found[k]) : found[k]; }
+        sync();
+      });
+      return h('div', { class: `nh-rep${many ? '' : ' only'}` },
+        many ? h('div', { class: 'nh-rep-head' }, h('strong', {}, `Report ${i + 1}`), h('span', { class: 'spacer' }),
+          sum.reports.length > 2 ? h('button', { class: 'icon-btn nh-rep-del', type: 'button', title: `Remove report ${i + 1}`, onclick: async () => {
+            if (clean(r.text) && !(await confirmDialog({ title: `Remove Report ${i + 1}?`, message: 'Its text is taken out of this window.', confirmText: 'Remove' }))) return;
+            sum.reports.splice(sum.reports.indexOf(r), 1); drawReps(); sync();
+          } }, I('x-lg'), h('span', { class: 'sr-only' }, `Remove report ${i + 1}`)) : '') : '',
+        text,
+        h('div', { class: 'nh-rep-info' }, field('number', 'Report Number', 'Not found'), field('author', 'Written By', 'Not found'), field('date', 'Report Date', 'Not found')));
+    }
+    const drawReps = () => list.replaceChildren(...(many ? sum.reports : sum.reports.slice(0, 1)).map(repBox),
+      many ? h('button', { class: 'btn small nh-rep-add', type: 'button', icon: 'plus-lg', onclick: () => { sum.reports.push(blankReport()); drawReps(); } }, 'Add Another') : '');
+
+    /* ---------- the choices ---------- */
+    const lenSel = h('select', { class: 'nh-length', 'aria-label': 'Length', title: 'Short: evidence, money, buys, arrests and legal steps. Standard: everything that matters to the investigation. Detailed: routine steps too.' },
+      ...Object.entries(R.LENGTHS).map(([k, l]) => h('option', { value: k, selected: k === sum.length }, l.label)));
+    lenSel.addEventListener('change', () => { sum.length = lenSel.value; hint(); });
+    const creditBox = h('input', { type: 'checkbox', checked: credit() });
+    creditBox.addEventListener('change', () => { sum.credit = creditBox.checked; hint(); });
+    if (sum.like == null) sum.like = clean(Vault.data.settings.narrativeLike);
+    const likeSel = h('select', { class: 'nh-like', 'aria-label': 'Write like', title: 'An example of yours for the tone. Nothing in it is used as a fact.' }, h('option', { value: '' }, 'CaseVault\'s plain style'));
+    CVLibraryUI.templates().then((l) => {
+      likeSel.append(...CVLibraryUI.templateOptions(l, sum.like));
+      likeSel.value = l.some((x) => x.path === sum.like) ? sum.like : '';
+    }).catch(() => {});
+    likeSel.addEventListener('change', () => {
+      sum.like = likeSel.value; hint();
+      Vault.updateSettings({ narrativeLike: sum.like }).catch((err) => toast(err.message, 'error'));
+    });
+    const goBtn = h('button', { class: 'btn primary nh-go', type: 'button', icon: 'magic', onclick: () => run() }, 'Begin');
+    const stopBtn = h('button', { class: 'btn nh-stop', type: 'button', hidden: true, onclick: () => { if (ctrl) ctrl.abort(); } }, 'Stop');
+    const status = h('p', { class: 'nh-status small muted', role: 'status' });
+    const panels = h('div', { class: 'nh-flags small' });
+    const backBtn = h('button', { class: 'btn small nh-back', type: 'button', icon: 'arrow-counterclockwise', title: 'Put the version before this one back on the right', onclick: () => {
+      const prev = sum.versions.pop(); if (prev == null) return;
+      out.value = prev; sync(); drawPanels(); toast('The version before is back.', 'success', 2500);
+    } }, 'Back');
+    const keyOf = () => JSON.stringify(using().map((r) => [r.text, r.author]));
+    const reports = () => using();
+    /** The reports were read already: a change of length, style or choice only writes again. */
+    const isRead = () => !!sum.read && sum.key === keyOf();
+    const hint = () => { if (isRead() && !ctrl) status.textContent = 'Press Begin to write it again this way. The reports do not have to be read again.'; };
+
+    /** The actions that go in, with your choices. */
+    function going() {
+      const { items, conflicts } = sum.read;
+      return R.chosen(R.settle(items, conflicts, sum.picks, reports()), sum.length, sum.mine);
+    }
+
+    async function run() {
+      if (ctrl) return;
+      const reps = using();
+      if (!reps.length) { toast('Paste a report on the left first.', 'error'); return; }
+      const Engine = CVChecks.Engine;
+      await Engine.refresh().catch(() => {});
+      if (!aiReady()) { toast('The local AI engine is not connected. Start Start-CaseVault.bat on the CV-AI drive, then try again.', 'error', 8000); return; }
+      const before = out.value;
+      ctrl = new AbortController(); const my = ctrl;
+      goBtn.disabled = true; stopBtn.hidden = false; out.readOnly = true;
+      busy(true);
+      const say = (t) => status.replaceChildren(h('span', { class: 'spinner', 'aria-hidden': 'true' }), ` ${t}`);
+      say('Starting…');
+      const ch = Engine.choice(); const det = Engine.detected;
+      const base = { fetchImpl: Engine.fetchImpl(), base: det.base, model: ch.model, signal: my.signal, numCtx: CVAI.numCtxFor(ch.profile) };
+      const act = (label, f) => { if (my.signal.aborted) throw Object.assign(new Error('Stopped'), { name: 'AbortError' }); return CVActivity.exclusive('draft', f, { label, model: CVAI.modelName(ch.model) }); };
+      const ask = {
+        // An answer that is not complete JSON counts as nothing read: those sentences are asked for again, then listed.
+        json: (messages, schema) => act('Reading the reports…', () => CVCopilot.chatJSON({ ...base, messages, schema }).catch((err) => { if (err instanceof SyntaxError) return {}; throw err; })),
+        text: (messages) => act('Writing the summary…', () => CVCopilot.streamChat({ ...base, messages, onText: () => {} })),
+      };
+      try {
+        if (!isRead()) {
+          const key = keyOf();
+          const got = await R.readReports(reps, ask, ({ done, total, report }) => say(`Reading ${reps.length > 1 ? `report ${report + 1} of ${reps.length}` : 'the report'}, part ${done} of ${total}…`));
+          if (my.signal.aborted) throw Object.assign(new Error('Stopped'), { name: 'AbortError' });
+          sum.read = { ...R.merge(got.perReport), missed: got.missed, dropped: got.dropped };
+          sum.key = key; sum.picks = new Map(); sum.mine = new Map();
+        }
+        const list = going();
+        if (!list.length) throw new Error('it found no actions in the text. Try Detailed, or check that the whole report was pasted');
+        let style = '';
+        if (sum.like) {
+          say('Reading your example…');
+          style = R.styleSample(((await CVLibraryUI.texts([sum.like], null, { scrub: true }))[0] || {}).text || '');
+        }
+        const got = await R.writeSummary(list, { reports: reps, credit: credit(), length: sum.length, style }, ask,
+          ({ done, total }) => say(`Writing part ${done} of ${total}…`), (t) => { out.value = t; });
+        if (my.signal.aborted) throw Object.assign(new Error('Stopped'), { name: 'AbortError' });
+        if (clean(before)) sum.versions.push(before);
+        out.value = got.text; sum.put = new Set(); sum.done = true;
+        status.textContent = `Done. ${lengthLine(srcText(), got.text)}.${got.plain ? ` ${got.plain} part${got.plain === 1 ? ' is' : 's are'} written plainly from the list, because the AI's wording changed a fact or left one out.` : ''} Check it against the reports before you use it.`;
+      } catch (err) {
+        out.value = before;
+        status.textContent = my.signal.aborted || (err && err.name === 'AbortError') ? 'Stopped: the summary is as it was.' : `The AI could not finish: ${err.message}.`;
+      } finally {
+        ctrl = null; goBtn.disabled = false; stopBtn.hidden = true; out.readOnly = false;
+        busy(false, status.textContent);
+        sync(); drawPanels();
+      }
+    }
+
+    /* ---------- under the summary: what to decide, what to check, what was cut ---------- */
+    function drawPanels() {
+      const text = out.value;
+      if (!clean(text)) { panels.replaceChildren(); return; }
+      const bits = [];
+      const reps = reports();
+      const fresh = isRead();
+      if (fresh && sum.done) {
+        const { items, conflicts } = sum.read;
+        const by = (id) => items.find((x) => x.id === id);
+        const open = conflicts.filter((c) => by(c.a) && by(c.b));
+        if (open.length) {
+          bits.push(h('div', { class: 'nh-panel nh-clash' }, h('h3', {}, I('exclamation-triangle-fill'), ` The reports disagree (${open.length})`),
+            h('p', { class: 'muted' }, 'This may be one event told two ways. Choose, then press Begin.'),
+            h('ul', {}, ...open.map((c) => {
+              const a = by(c.a); const b = by(c.b); const now = sum.picks.get(c.id);
+              const pick = (v, label) => h('button', { class: `btn small${now === v ? ' primary' : ''}`, type: 'button', 'aria-pressed': String(now === v), 'data-pick': v, onclick: () => { sum.picks.set(c.id, v); drawPanels(); hint(); } }, label);
+              return h('li', { class: 'nh-clash-row' }, h('span', {}, h('div', {}, h('strong', {}, `${R.creditText(a, reps)} (${R.sideOf(a, c.what)}): `), a.action), h('div', {}, h('strong', {}, `${R.creditText(b, reps)} (${R.sideOf(b, c.what)}): `), b.action),
+                h('div', { class: 'nh-clash-pick' }, pick('a', `Use ${R.sideOf(a, c.what)}`), pick('b', `Use ${R.sideOf(b, c.what)}`), pick('both', 'Two Events: Keep Both'))));
+            }))));
+        }
+      }
+      const confirms = [...text.matchAll(/\[CONFIRM:\s*([^\]\n]*)\]/g)].map((m) => m[1].trim());
+      const noWho = R.noActor(text); const self = R.selfIn(text);
+      if (confirms.length) bits.push(h('p', { class: 'nh-confirm' }, I('exclamation-triangle-fill'), h('span', {}, `To fill in (${confirms.length}): `), ...[...new Set(confirms)].flatMap((x, i) => [i ? ', ' : '', h('mark', {}, x)]),
+        confirms.includes('who') ? h('span', { class: 'muted' }, '. "Who" means the report does not say who did it.') : ''));
+      if (noWho.length) bits.push(h('p', { class: 'nh-nowho' }, I('exclamation-triangle-fill'), h('span', {}, `Nobody named as doing it (${noWho.length}): `), ...noWho.flatMap((x, i) => [i ? ' ' : '', h('mark', {}, x)])));
+      if (self.length) bits.push(h('p', { class: 'nh-self' }, I('exclamation-triangle-fill'), h('span', {}, `Not in the third person (${self.length}): `), ...self.flatMap((x, i) => [i ? ' ' : '', h('mark', {}, x)])));
+      if (!confirms.length && !noWho.length && !self.length) bits.push(h('p', { class: 'nh-ok ok-text' }, '✓ Third person, and every action has somebody or something named.'));
+      if (fresh && sum.done) {
+        const inNow = new Set(going().map((x) => x.id));
+        const settled = new Set(R.settle(sum.read.items, sum.read.conflicts, sum.picks, reps).map((x) => x.id));
+        const cut = sum.read.items.filter((x) => !inNow.has(x.id) && settled.has(x.id) && !sum.put.has(`a${x.id}`));
+        const missed = sum.read.missed.filter((m) => !sum.put.has(`m${m.report}-${m.i}`));
+        const back = (key, sentence, date, id) => h('button', { class: 'btn small nh-putback', type: 'button', onclick: () => {
+          sum.versions.push(out.value);
+          out.value = R.putIn(out.value, sentence, date);
+          sum.put.add(key); if (id) sum.mine.set(id, true);
+          sync(); drawPanels();
+          toast('Put in at its date. Read it in place.', 'success', 3000);
+        } }, 'Put Back');
+        const rows = [
+          ...missed.filter((m) => m.facts).map((m) => h('li', { class: 'nh-missed' }, h('span', {}, h('strong', {}, 'The AI did not use this: '), m.text, h('span', { class: 'muted' }, ` (${R.creditOf(reps[m.report], m.report)})`)), back(`m${m.report}-${m.i}`, `${R.creditOf(reps[m.report], m.report)} states: "${m.text.replace(/["“”]/g, "'")}"`, dateOfMissed(m)))),
+          ...cut.map((x) => h('li', {}, h('span', {}, x.date ? h('span', { class: 'muted' }, `${R.fmtDate(x.date)}: `) : '', x.action, h('span', { class: 'muted' }, ` (${R.creditText(x, reps)})`)), back(`a${x.id}`, R.plainSentence(x, { reports: reps, credit: credit(), date: true }), x.date, x.id))),
+          ...missed.filter((m) => !m.facts).map((m) => h('li', {}, h('span', {}, m.text, h('span', { class: 'muted' }, ` (${R.creditOf(reps[m.report], m.report)})`)), back(`m${m.report}-${m.i}`, `${R.creditOf(reps[m.report], m.report)} states: "${m.text.replace(/["“”]/g, "'")}"`, dateOfMissed(m)))),
+        ];
+        const urgent = missed.filter((m) => m.facts).length;
+        bits.push(rows.length ? h('details', { class: 'nh-panel nh-cut', open: cutOpen || urgent > 0, ontoggle: (e) => { cutOpen = e.target.open; } }, h('summary', {}, `What was cut (${rows.length})${urgent ? `, ${urgent} with facts in ${urgent === 1 ? 'it' : 'them'}` : ''}`), h('ul', {}, ...rows)) : h('p', { class: 'muted' }, 'Nothing was cut.'));
+      } else if (sum.read) bits.push(h('p', { class: 'muted' }, 'The reports on the left changed since this summary: press Begin to read them again.'));
+      panels.replaceChildren(...bits);
+    }
+    let cutOpen = false;
+    /** The date a sentence nothing was made of belongs to: its own, or the action before it. */
+    function dateOfMissed(m) {
+      const before = sum.read.items.filter((x) => x.report === m.report && x.date && x.at[0] < m.i).sort((a, b) => b.at[0] - a.at[0])[0];
+      return R.isoDate(m.text) || (before ? before.date : '');
+    }
+
+    const copy = async () => {
+      if (!clean(out.value)) return toast('There is no summary to copy yet.', 'info');
+      try { await navigator.clipboard.writeText(out.value); toast('The summary is copied.', 'success'); } catch { out.select(); toast('Press Ctrl+C to copy the selected text.', 'info'); }
+      return undefined;
+    };
+    const clear = async () => {
+      if (!clean(srcText()) && !clean(out.value)) return;
+      if (!(await confirmDialog({ title: 'Start Over?', message: 'This empties the reports and the summary. Anything not saved to a case or copied is gone.', confirmText: 'Start Over', danger: true }))) return;
+      if (ctrl) ctrl.abort();
+      Object.assign(state, { sum: Object.assign(newSum(), { length: sum.length, credit: sum.credit, like: sum.like }) });
+      render(main);
+    };
+    out.addEventListener('input', () => { sync(); drawPanels(); });
+
+    main.replaceChildren(h('div', { class: 'nh-page nh-summary' }, tabs(main, () => !!ctrl),
+      h('p', { class: 'muted small nh-intro' }, many ? 'Paste each report in its own box and click Begin. You get one summary of all of them, in time order and in the third person, with somebody named for every action.' : 'Paste the report and click Begin. You get a shorter version in time order and in the third person, with somebody named for every action.', ' Nothing is kept on this PC: save it to a case or copy it before you close CaseVault.'),
+      h('section', { class: 'nh-promptbar cv-boxed' }, h('div', { class: 'nh-options nh-sum-opts' },
+        h('label', { class: 'field' }, h('span', {}, 'Length'), lenSel),
+        h('label', { class: 'field' }, h('span', {}, 'Write Like'), likeSel),
+        h('label', { class: 'check nh-credit', title: 'Puts the report each sentence comes from in parentheses at its end.' }, creditBox, ' Name the source report'),
+        h('div', { class: 'nh-go-row' }, stopBtn, goBtn))),
+      status,
+      h('div', { class: 'nh-cols' },
+        h('section', { class: 'nh-col nh-left' },
+          h('div', { class: 'nh-col-head' }, h('h2', {}, many ? 'Reports' : 'Report'), count, h('span', { class: 'spacer' }), h('button', { class: 'btn small nh-clear', type: 'button', icon: 'x-lg', onclick: clear }, 'Start Over')),
+          list),
+        h('section', { class: 'nh-col nh-right' },
+          h('div', { class: 'nh-col-head' }, h('h2', {}, 'Summary'), outCount, h('span', { class: 'spacer' }), backBtn),
+          out,
+          h('div', { class: 'nh-out-actions' }, h('button', { class: 'btn nh-copy', type: 'button', icon: 'clipboard2-check', onclick: copy }, 'Copy'), h('span', { class: 'spacer' }),
+            h('button', { class: 'btn primary nh-save', type: 'button', icon: 'folder-plus', onclick: () => saveToCase(out.value, () => {}, { title: many ? 'Combined Summary' : 'Report Summary', type: 'summary', fresh: true }) }, 'Save to a Case')),
+          panels))));
+    drawReps(); sync(); drawPanels();
+  }
+
 
   /* ---------- v1.197: its own window, floating over CaseVault ----------
    * Moved by its title bar, resized from the corner, made bigger or minimized to a small bar. It
@@ -390,7 +652,7 @@
     document.body.classList.add('nh-open');
     if (pos.size === 'min') sizeWin('normal');
     if (first) await render(win.body);
-    const p = win.body.querySelector('.nh-src');
+    const p = win.body.querySelector('.nh-src, .nh-rep-text');
     if (p && first) p.focus();
   }
   function closeWin() {
@@ -400,7 +662,7 @@
   }
   /** The vault was closed or the SSD pulled: the window goes, with the text in it. */
   function reset() {
-    Object.assign(state, { caseId: '', src: '', out: '', versions: [], opened: null });
+    Object.assign(state, { caseId: '', src: '', out: '', versions: [], opened: null, sum: newSum() });
     if (win) { win.box.remove(); win = null; }
     document.body.classList.remove('nh-open');
   }

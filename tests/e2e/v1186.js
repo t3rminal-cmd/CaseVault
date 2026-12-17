@@ -51,7 +51,7 @@ const ok = (c, m) => console.log(c ? 'PASS' : 'FAIL', m);
   // 2. The Narrative Helper tile opens it (v1.193: its layout is tested in v1193.js; v1.197: in its
   // own window, over the page you were on).
   await p.click('.quick-actions .qa-tile:has-text("Narrative Helper")');
-  await p.waitForSelector('#nh-float:not([hidden]) .nh-page', { timeout: 15000 });
+  await p.waitForSelector('#nh-float:not([hidden]) .nh-page', { timeout: 15000 }); await p.click('.nh-tab[data-view="edit"]'); // v1.200: its own tab
   ok(!/#\/narrative/.test(await p.evaluate(() => location.hash)), 'in its own window, over the page you were on');
   console.log('errors', JSON.stringify(errs));
   await b.close();

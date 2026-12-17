@@ -27,7 +27,7 @@ const ok = (c, m) => console.log(c ? 'PASS' : 'FAIL', m);
   const id = await p.evaluate(async () => { const x = await Vault.createCase({ number: 'EX-1930', subject: 'John Roe' }); await CVChecks.Engine.refresh(); return x.id; });
 
   await p.evaluate(() => { location.hash = '#/x'; location.hash = '#/narrative'; });
-  await p.waitForSelector('.nh-page', { timeout: 15000 });
+  await p.waitForSelector('.nh-page', { timeout: 15000 }); await p.click('.nh-tab[data-view="edit"]'); // v1.200: its own tab
 
   // 1. The layout: the prompt on top, your text left, polished right.
   const lay = await p.evaluate(() => {

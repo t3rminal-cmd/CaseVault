@@ -17,7 +17,7 @@ test('one Summaries tile instead of Weekly Summary and Year Summary; a Narrative
 
 test('the Narrative Helper is cached for offline use and loads with the Reports code', () => {
   assert.match(read('sw.js'), /'\.\/js\/drafts\/narrative-helper\.js'/);
-  assert.match(read('js/app.js'), /'js\/drafts\/ai-edit-ui\.js', 'js\/drafts\/narrative-helper\.js'\]/);
+  assert.match(read('js/app.js'), /'js\/drafts\/ai-edit-ui\.js', 'js\/drafts\/report-summary\.js', 'js\/drafts\/narrative-helper\.js'\]/);
 });
 
 test('the Narrative Helper keeps its text in memory only, never in the browser\'s storage', () => {
