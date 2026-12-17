@@ -667,6 +667,13 @@
     document.body.classList.remove('nh-open');
   }
 
+  /** v1.201: a file was renamed: the example chosen under Write Like, and its name in the list. */
+  function renamed(from, to) {
+    if (state.sum.like === from) state.sum.like = to;
+    const sel = win && win.body.querySelector('.nh-like');
+    for (const o of sel ? sel.options : []) if (o.value === from) { o.value = to; o.textContent = to.split('/').pop().replace(/\.[^.]+$/, ''); }
+  }
+
   function init(kit) { ui = kit; }
-  root.CVNarrativeHelper = { init, render, open: openWin, close: closeWin, reset, isOpen: () => !!(win && !win.box.hidden), words, lengthLine, _state: state };
+  root.CVNarrativeHelper = { init, render, open: openWin, close: closeWin, reset, renamed, isOpen: () => !!(win && !win.box.hidden), words, lengthLine, _state: state };
 })(this);

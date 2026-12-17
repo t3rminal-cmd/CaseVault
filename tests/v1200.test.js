@@ -174,9 +174,7 @@ test('an example gives its tone: the paragraphs that tell what happened, not the
   assert.strictEqual(R.styleSample(`${boiler}\n\n${story}\n\n${boiler}`, 220), story);
 });
 
-test('the version; its code is cached for offline use', () => {
+test('its code is cached for offline use', () => {
   const read = (f) => require('fs').readFileSync(require('path').join(__dirname, '..', f), 'utf8');
-  assert.match(read('js/vault.js'), /const APP_VERSION = '1\.200\.0'/);
-  assert.match(read('sw.js'), /const VERSION = '1\.200\.0'/);
   assert.match(read('sw.js'), /'\.\/js\/drafts\/report-summary\.js'/);
 });

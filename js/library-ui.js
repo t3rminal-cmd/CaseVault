@@ -37,7 +37,7 @@
         const m = meta.items[path] || {};
         const ready = m.sig === sigOf(x);
         const byName = L().guessDocType(x.base);
-        const cat = L().guessCategory(x.base);
+        const cat = L().guessCategory(x.base) || m.kind || null; // v1.201: kept when a file is renamed
         out.push({ path, name: x.base, folder: f.name, folderLabel: f.label, size: x.size, modified: x.modified, source: 'other', always: false,
           category: cat && cat !== 'directives' ? cat : 'other', docType: m.docType || (byName !== 'any' ? byName : (ready && m.readType) || 'any'), ready, empty: ready && !!m.empty });
       }
@@ -62,6 +62,7 @@
           try {
             const text = it.size > 80 * 1024 * 1024 ? '' : await textOf(it.path);
             if (Vault.root !== at) return;
+            if (!(await readFileOf(it.path))) continue; // deleted or renamed meanwhile
             await setMeta(it.path, { sig: sigOf(it), readType: L().guessFromText(text), empty: text.trim().length < 40 }, { quiet: true });
           } catch (err) {
             if (FS.isDisconnectError(err) && err.name !== 'NotFoundError') return;
@@ -272,6 +273,58 @@
   async function templates() {
     return (await items()).filter((i) => i.category !== 'directives' && READABLE.test(i.name));
   }
+  /* v1.201: Rename, for a template or a file of Other Files. What CaseVault knows about the file goes
+   * with it: its text (a scan is not read again), its type and kind, and the Write Like choice. */
+  async function renameFile(path, stem) {
+    const file = await readFileOf(path);
+    if (!file) throw new Error('that file is not there any more');
+    const text = await Vault.readLibraryText(path, file.size, file.lastModified).catch(() => null);
+    const was = isGoBy(path) ? (await goBys({ all: true })).find((i) => i.path === path) : null;
+    let to;
+    if (isGoBy(path)) { const { folder, base } = goByParts(path); to = `${GOBY}${folder}/${await Vault.renameShared('other', folder, base, stem)}`; } else to = await Vault.renameLibraryFile(path, stem);
+    if (to === path) return to;
+    const now = await readFileOf(to);
+    if (text != null) await Vault.writeLibraryText(to, now.size, now.lastModified, text).catch(() => {});
+    const go = async () => {
+      const meta = await Vault.readLibraryMeta();
+      const m = { ...(meta.items[path] || {}) };
+      delete meta.items[path];
+      if (m.sig) m.sig = `${now.size}|${now.lastModified}`;
+      if (was) {
+        if (!m.docType && was.docType !== 'any') m.docType = was.docType;
+        if (was.category !== 'other') m.kind = was.category;
+      } else if (!isGoBy(path) && !m.docType) m.docType = L().docTypeFor((L().categoryOfFolder(path.split('/').slice(0, -1).join('/')) || {}).key, file.name);
+      if (Object.keys(m).length) meta.items[to] = m;
+      await Vault.writeLibraryMeta(meta);
+    };
+    const p = metaChain.then(go); metaChain = p.catch(() => {}); await p;
+    if (Vault.data.settings.narrativeLike === path) await Vault.updateSettings({ narrativeLike: to });
+    if (root.CVNarrativeHelper) CVNarrativeHelper.renamed(path, to);
+    return to;
+  }
+  /** Asks for the new name. -> the new path, or null. */
+  async function renameDialog(path, name) {
+    const { h, toast } = ui;
+    const ext = (/\.[^.]+$/.exec(name) || [''])[0];
+    const inp = h('input', { type: 'text', maxlength: 120, value: name.slice(0, name.length - ext.length), 'aria-label': 'File name', autocomplete: 'off' });
+    setTimeout(() => { inp.focus(); inp.select(); }, 60);
+    const stem = await ui.openDialog((close) => h('form', { class: 'dialog-form lib-rename', onsubmit: (e) => { e.preventDefault(); if (inp.value.trim()) close(inp.value.trim()); } },
+      h('h2', { icon: 'pencil-square' }, 'Rename File'),
+      ui.field('File Name', inp),
+      h('p', { class: 'muted small' }, `It stays a ${ext ? ext.slice(1).toUpperCase() : ''} file, and the document itself is not changed. Put the kind in the name, for example "Snapchat Warrant 1".`),
+      CVKit.cancelRow(h, () => close(null), h('button', { class: 'btn primary', type: 'submit', icon: 'pencil-square' }, 'Rename'))));
+    if (!stem) return null;
+    try {
+      const to = await ui.Save.track('library', () => renameFile(path, stem));
+      toast(`Renamed to ${to.split('/').pop()}.`, 'success', 3000);
+      return to;
+    } catch (err) {
+      if (FS.isDisconnectError(err) && err.name !== 'NotFoundError') return null;
+      toast(`Not renamed: ${err.message}`, 'error', 8000);
+      return null;
+    }
+  }
+
   const titleOf = (name) => String(name).replace(/\.[^.]+$/, '');
   /** The templates as <optgroup>s by kind, for a <select>. */
   const templateOptions = (list, selected = '') => [
@@ -319,7 +372,8 @@
       try {
         let t = await textOf(p);
         if (scrub && t.trim() && root.CVPii) t = root.CVPii.redact(t, scrubScan(t)).text;
-        if (t.trim()) out.push({ title: p.split('/').pop().replace(/\.[^.]+$/, ''), text: t });
+        // v1.201: an example's file name often has the subject's name in it: the AI gets a number instead.
+        if (t.trim()) out.push({ title: scrub ? `Example ${out.length + 1}` : p.split('/').pop().replace(/\.[^.]+$/, ''), text: t });
       } catch (err) {
         if (FS.isDisconnectError(err)) throw err;
         ui.toast(`Skipped ${p.split('/').pop()}: ${err.message}`, 'error', 6000);
@@ -341,7 +395,7 @@
     const dirs = await texts(list.filter((i) => i.category === 'directives' && i.always).map((i) => i.path)).catch(() => []);
     // The closest passages first, then the names in those swapped, as found in their whole document.
     const ex = await texts(list.filter((i) => (L().category(i.category) || {}).role === 'example').map((i) => i.path)).catch(() => []);
-    const passages = ex.flatMap((d, doc) => d.text.split(/\n\s*\n/).map((t) => t.trim()).filter((t) => t.length > 60).map((text) => ({ title: d.title, text, doc })));
+    const passages = ex.flatMap((d, doc) => d.text.split(/\n\s*\n/).map((t) => t.trim()).filter((t) => t.length > 60).map((text) => ({ title: `${doc + 1}`, text, doc })));
     const picked = (passages.length && root.CVText ? CVText.createIndex(passages).search(String(query || ''), k) : [])
       .map((x) => ({ title: x.title, text: root.CVPii.redact(x.text, root.CVPii.scan(x.text, { known: termsFor(ex[x.doc].text) })).text }));
     const parts = [
@@ -572,7 +626,8 @@
         h('span', { class: 'lib-acts' },
           on && !it.empty ? h('button', { class: 'btn small ghost lib-use', type: 'button', icon: 'file-earmark-plus', title: 'Start a new report from it in the case you have open.', onclick: () => use(it) }, 'Use') : null,
           icon('download', 'Save a copy of the file on this computer', `Download ${it.name}`, () => download(it)),
-          icon('eye', 'Show the text CaseVault reads from it', `Show the text of ${it.name}`, () => showText(it))));
+          icon('eye', 'Show the text CaseVault reads from it', `Show the text of ${it.name}`, () => showText(it)),
+          icon('pencil-square', 'Give the file another name, here and in Other Files', `Rename ${it.name}`, () => rename(it))));
     }
     const fileIcon = (name) => (/\.pdf$/i.test(name) ? 'file-earmark-pdf' : /\.docx?$/i.test(name) ? 'file-earmark-word' : /\.(xlsx|csv)$/i.test(name) ? 'file-earmark-spreadsheet' : /\.(jpe?g|png)$/i.test(name) ? 'file-earmark-image' : 'file-earmark-text');
 
@@ -601,12 +656,19 @@
           cat.role === 'example' && READABLE.test(it.name) ? h('button', { class: 'btn small ghost lib-use', type: 'button', icon: 'file-earmark-plus', title: 'Start a new report from it in the case you have open.', onclick: () => use(it) }, 'Use') : null,
           icon('download', 'Save a copy of the file on this computer', `Download ${it.name}`, () => download(it)),
           icon('eye', 'Show the text CaseVault reads from it', `Show the text of ${it.name}`, () => showText(it)),
+          icon('pencil-square', 'Give the file another name', `Rename ${it.name}`, () => rename(it)),
           icon('trash3', 'Delete it from the SSD', `Delete ${it.name}`, async () => {
             const was = inSettings();
             if (!(await ui.confirmDialog({ title: 'Delete This Template?', message: `"${it.name}" will be deleted from CaseVault-Data\\library on the SSD.`, confirmText: 'Delete', danger: true }))) return backTo(was);
             try { await Save.track('library', () => Vault.deleteLibraryFile(it.path)); draw(); } catch { /* reported */ }
             return backTo(was);
           }, 'danger-icon')));
+    }
+
+    async function rename(it) {
+      const was = inSettings();
+      await renameDialog(it.path, it.name);
+      if (was) backTo(was); else draw();
     }
 
     // Use: a new report in the open case from this file, then open it.
@@ -739,5 +801,5 @@
 
   function init(kit) { ui = kit; }
 
-  root.CVLibraryUI = { init, items, texts, librarySection, behaviorSection, termsSection, languageSection, relevantFor, addFromReport, scrubScan, goBys, readGoBys, templates, templateOptions, templateText, startReport, saveAsWord, blankOut, hasPlaceholders };
+  root.CVLibraryUI = { init, items, texts, librarySection, behaviorSection, termsSection, languageSection, relevantFor, addFromReport, scrubScan, goBys, readGoBys, renameFile, renameDialog, GOBY, templates, templateOptions, templateText, startReport, saveAsWord, blankOut, hasPlaceholders };
 })(this);

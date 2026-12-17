@@ -1814,6 +1814,8 @@
         try { await Vault.deleteShared(key, folder, f.base); } catch (err) { if (FS.isDisconnectError(err)) return onDriveLost(); toast(`Not deleted: ${err.message}`, 'error'); }
         draw();
       };
+      // v1.201: Rename (Other Files): the files are also listed by name under Write Like and Template.
+      const renBtn = (f) => (key !== 'other' ? '' : h('button', { type: 'button', class: 'icon-btn shared-rename', title: 'Rename this file', onclick: async () => { if (await CVLibraryUI.renameDialog(`${CVLibraryUI.GOBY}${folder}/${f.base}`, f.base)) draw(); } }, I('pencil-square'), h('span', { class: 'sr-only' }, `Rename ${f.base}`)));
       // v1.139: Training holds certificates: each file is a card of the same size with a picture of
       // its first page (or the photo), so they line up in even rows.
       // v1.141: every folder can show its files as Cards or as a List (remembered on this PC for each
@@ -1832,7 +1834,7 @@
             h('button', { type: 'button', class: 'cert-open', title: `Open ${f.base}`, onclick: () => previewFile(reader, f.base) }, art,
               h('span', { class: 'cert-name' }, f.base.replace(/\.[^.]+$/, '')), h('span', { class: 'cert-facts muted small' }, fmtSize(f.size))),
             h('div', { class: 'cert-foot' }, h('span', { class: 'muted small', title: `${f.base} · last updated ${fmtDateTime(f.modified)}` }, `Added ${f.modified ? new Date(f.modified).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' }) : '—'}`),
-              h('button', { type: 'button', class: 'icon-btn danger-icon', title: 'Delete this file', onclick: () => delFile(f) }, I('trash3'), h('span', { class: 'sr-only' }, `Delete ${f.base}`))));
+              renBtn(f), h('button', { type: 'button', class: 'icon-btn danger-icon', title: 'Delete this file', onclick: () => delFile(f) }, I('trash3'), h('span', { class: 'sr-only' }, `Delete ${f.base}`))));
         }
         const d = CVTraining.normalize(meta[f.base]);
         const st = CVTraining.notice(d, today());
@@ -1880,7 +1882,7 @@
           h('td', {}, h('button', { type: 'button', class: 'linklike', onclick: () => previewFile(reader, f.base) }, I(FILE_ICONS[fileKind(f.base)]), ' ', f.base)),
           h('td', { class: 'num muted' }, fmtSize(f.size)),
           h('td', { class: 'muted date-cell', title: `Last updated ${fmtDateTime(f.modified)}` }, f.modified ? fmtDate(Vault.localDay(new Date(f.modified))) : '—'),
-          h('td', { class: 'col-actions' }, h('button', { type: 'button', class: 'icon-btn danger-icon', title: 'Delete this file', onclick: () => delFile(f) }, I('trash3'), h('span', { class: 'sr-only' }, `Delete ${f.base}`))))))) : h('p', { class: 'muted small shared-empty' }, folderLabel ? `No files in ${folderLabel} yet.` : empty);
+          h('td', { class: 'col-actions' }, renBtn(f), h('button', { type: 'button', class: 'icon-btn danger-icon', title: 'Delete this file', onclick: () => delFile(f) }, I('trash3'), h('span', { class: 'sr-only' }, `Delete ${f.base}`))))))) : h('p', { class: 'muted small shared-empty' }, folderLabel ? `No files in ${folderLabel} yet.` : empty);
       // The vehicle cards are made once, so typing isn't lost when the file list redraws.
       // v1.80: Subject Data opens its demographics sheet the same way.
       const panelFor = { 'Vehicle List': opVehiclesPanel, 'Subject Data': opSubjectsPanel }[folder];

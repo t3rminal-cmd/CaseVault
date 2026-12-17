@@ -22,7 +22,7 @@
 'use strict';
 
 const Vault = (() => {
-  const APP_VERSION = '1.200.0';
+  const APP_VERSION = '1.201.0';
   const SCHEMA = 1;
   const OPERATIONS_VERSION = 1; // v1.46: Operations are records; cases link to one by operationId
   const DATA_DIR = 'CaseVault-Data';
@@ -1530,6 +1530,55 @@ const Vault = (() => {
     // v1.140: a certificate's details go with it.
     if (key === 'other' && folder === 'Training') { const m = await readTraining(); if (m[base]) { delete m[base]; await saveTraining(m); } }
   }
+  /* v1.201: another name for a file, the ending kept. It is copied under the new name, compared byte for
+   * byte, and only then is the old one removed. -> the new name */
+  async function renameIn(dir, base, stem) {
+    const ext = (/\.[^.]+$/.exec(base) || [''])[0];
+    let s = String(stem || '').trim();
+    if (ext && s.toLowerCase().endsWith(ext.toLowerCase())) s = s.slice(0, -ext.length).trim();
+    if (!s || /^[.~]/.test(s)) throw Object.assign(new Error('Give the file a name.'), { name: 'TypeError' });
+    const name = `${FS.safeName(s).slice(0, 120).trim()}${ext}`;
+    if (name === base) return base;
+    const file = await FS.getFile(dir, base);
+    if (!file) throw Object.assign(new Error(`${base} is not there any more.`), { name: 'NotFoundError' });
+    if ((await FS.list(dir)).some((e) => e.name !== base && e.name.toLowerCase() === name.toLowerCase())) throw Object.assign(new Error(`There is already a file named ${name}.`), { name: 'TypeError' });
+    const copy = async (from, to) => {
+      await FS.writeData(dir, to, from);
+      if (!(await sameBytes(from, await FS.getFile(dir, to)))) { await FS.remove(dir, to).catch(() => {}); throw new Error('The file could not be copied under the new name, so it keeps the old one.'); }
+    };
+    if (name.toLowerCase() === base.toLowerCase()) {
+      // Only capitals change: the SSD takes both for the same name, so by way of another one.
+      const between = await FS.uniqueName(dir, `renaming ${Date.now()}${ext}`);
+      await copy(file, between);
+      await FS.remove(dir, base);
+      await copy(await FS.getFile(dir, between), name);
+      await FS.remove(dir, between);
+      return name;
+    }
+    await copy(file, name);
+    await FS.remove(dir, base);
+    return name;
+  }
+  /** A file of Other Files under another name; a certificate's details and place go with it. */
+  async function renameShared(key, folder, base, stem) {
+    if (key !== 'other') throw Object.assign(new Error('Only files in Other Files can be renamed here.'), { name: 'TypeError' });
+    const dir = await sharedDir(key, folder);
+    const old = await FS.getFile(dir, base);
+    const name = await renameIn(dir, base, stem);
+    if (name === base) return name;
+    if (folder === 'Training') {
+      const m = await readTraining();
+      if (m[base]) { m[name] = m[base]; delete m[base]; }
+      if (Array.isArray(m['.order'])) m['.order'] = m['.order'].map((x) => (x === base ? name : x));
+      if (m[name] || m['.order']) await saveTraining(m);
+    }
+    // Nothing is left under the old name: not its text, nor its small picture.
+    await dropLibraryText(`@other/${folder}/${base}`, old.size, old.lastModified);
+    const thumbs = await FS.getDir(dir, '.thumbs').catch(() => null);
+    const stemOf = `${base.replace(/[^\w.-]+/g, '_').slice(0, 80)}~`;
+    for (const e of thumbs ? await FS.list(thumbs).catch(() => []) : []) if (e.name.startsWith(stemOf)) await FS.remove(thumbs, e.name).catch(() => {});
+    return name;
+  }
   /** v1.140: the certificates' details in Other Files → Training, as .training.json (hidden from the
    * file list): { "<file name>": { course, provider, date, hours, expires } }. */
   async function readTraining() {
@@ -2225,6 +2274,17 @@ const Vault = (() => {
     return to;
   }
 
+  /** v1.201: a template under another name -> its new path. */
+  async function renameLibraryFile(path, stem) {
+    const parts = libParts(path); const base = parts.pop();
+    const dir = await libraryDir(parts, false);
+    const old = dir && (await FS.getFile(dir, base));
+    if (!old) throw Object.assign(new Error('That template is gone.'), { name: 'NotFoundError' });
+    const name = await renameIn(dir, base, stem);
+    if (name !== base) await dropLibraryText(path, old.size, old.lastModified);
+    return [...parts, name].join('/');
+  }
+
   async function readLibraryMeta() {
     const dir = await libraryDir([], false);
     const meta = dir ? await FS.readJSON(dir, 'library.json').catch(() => null) : null;
@@ -2292,7 +2352,7 @@ const Vault = (() => {
     createCase, getCase, saveCase, deleteCase, restoreCaseFromBackup, caseFolderFiles, findSameFiles, checkVault, listExportFolders, saveExport, readExport, listDeleted, restoreDeleted, purgeDeleted, BIN_DAYS,
     listOperations, getOperation, operationOf, operationMembers, caseNumberTaken, createOperation, updateOperation, deleteOperation, assignCase, unlinkCase,
     archiveCase, restoreCase, isArchived, setArchiveFolder, ARCHIVE_FOLDERS, archiveFolderName, setSuspectGroup, suspectGroups,
-    OP_FOLDERS, OTHER_FOLDERS, readOpVehicles, saveOpVehicles, readOpList, saveOpList, otherCustomFolders, addOtherFolder, removeOtherFolder, listShared, readSharedThumb, saveSharedThumb, addShared, readShared, deleteShared, readTraining, saveTraining, trainingRows, deleteConfirmText, deleteConfirmMatches, MOVE_MARKER,
+    OP_FOLDERS, OTHER_FOLDERS, readOpVehicles, saveOpVehicles, readOpList, saveOpList, otherCustomFolders, addOtherFolder, removeOtherFolder, renameShared, renameLibraryFile, listShared, readSharedThumb, saveSharedThumb, addShared, readShared, deleteShared, readTraining, saveTraining, trainingRows, deleteConfirmText, deleteConfirmMatches, MOVE_MARKER,
     lockerHeader, lockerRead, lockerWrite, lockerRemove,
     getNotes, saveNotes, listChats, readChat, saveChat, deleteChat,
     getTimeline, saveTimeline, sortEvents,

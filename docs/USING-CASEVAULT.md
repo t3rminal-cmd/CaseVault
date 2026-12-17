@@ -217,6 +217,11 @@ It saves on its own as you type (and with the **Save** button) to `arrest.json` 
 
 The **Overview** screen (click **CaseVault** at the top left) shows counts by status, the next deadline for each active case, and recently updated cases.
 
+### What's new in v1.201
+
+- **Rename a file** in Other Files or in Settings → Templates (the pencil on its row), for example to take a subject's name out of the lists. What CaseVault knows about the file goes with it, and a scan is not read again.
+- **File names stay out of the AI.** An example's file name is no longer sent to the AI with its text.
+
 ### What's new in v1.200
 
 - **Summarize a Report and Combine Reports.** Two new tabs in the Narrative Helper. Paste one report, or several, and get one summary in time order, in the third person, with somebody or something named for every action.
@@ -229,14 +234,6 @@ The **Overview** screen (click **CaseVault** at the top left) shows counts by st
 - **Templates are Word or PDF.** Old `.txt` and `.md` templates are converted to Word. Each is checked word for word before the old file is removed; one that doesn't come out the same is left as it was.
 - **Word files open with their pictures.** Photos, seals and the letterhead show when you open a Word file in CaseVault, in Templates, Other Files and case files. PDFs already did.
 - **Deleted means deleted.** The text CaseVault kept for a template or go-by now goes when you delete the file.
-
-### What's new in v1.198
-
-- **Templates: drop in a finished document.** Settings → Templates takes your finished Word or PDF files as they are. There is a folder for each kind: **Vehicle Warrant**, **House Warrant**, **Electronic Warrant**, **Person Warrant**, **Subpoena**, **Preservation Letter**, **Case Summary**, **Reports**, **Directives** and **Other**. Files are sorted by name, or drop one on its folder.
-- **The Library is part of Templates.** One file now does both jobs: it starts a new report (**Use**, or New Report → **Template**) and shows Draft with AI how you write. Your Library files and old templates are in the folders already. Warrants from the old Warrant Examples folder are under **Warrants Not Sorted Yet** until you choose their kind.
-- **The old case stays out.** A report started from a finished document has the old case's names, numbers and addresses marked `[CONFIRM: …]` to fill. An unusual name can slip through, and dates, amounts and facts stay, so go through all of it.
-- **Names are swapped out better for the AI.** A name recognized once in a document is now swapped for a placeholder everywhere in it.
-- The template editor and Edit in Word are gone. Export has one **Save as Template** in place of Save Template and Use as AI Example.
 
 ### Earlier versions
 
@@ -837,6 +834,7 @@ The Word file keeps headings, paragraphs, bold and italic, bullet and numbered l
 - CaseVault works out what each one is from its name, or from its first page. If it got that wrong, choose the type on its row.
 - Draft with AI picks them before your templates, the newest first. You see which ones are ticked and can change that before it writes.
 - Untick **Go-Bys** on a folder to leave it out. A Training certificate with its details filled in is never used, nor is anything that isn't Word or PDF.
+- The lists show file names. To take a subject's name out, click the pencil on the file's row, here or in Other Files (in Training, show the files as a **List**), and give it a name such as *Snapchat Warrant 1*. The file gets today's date; the document inside is not changed.
 - An approved document shows good wording. It is not proof that the wording fits the new case or is still current.
 
 The report keeps a Word file's headings, bold, italics, lists and tables, not its pictures, fonts, logo or exact spacing. To work in the original layout, save a copy with the arrow and edit it in Word. A scanned PDF is read with OCR, so check its text with the eye first.
