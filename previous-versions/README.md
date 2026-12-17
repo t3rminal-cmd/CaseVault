@@ -4,6 +4,10 @@ What each earlier version of CaseVault added or changed, newest first. The main 
 
 The day-to-day "What's new" notes are in [WHATS-NEW.md](WHATS-NEW.md) (the latest few also in [docs/USING-CASEVAULT.md](../docs/USING-CASEVAULT.md)).
 
+## Features (v1.201)
+
+- Rename files in Other Files and in Templates, so a subject's name doesn't show in lists such as Write Like. The AI no longer gets an example's file name.
+
 ## Features (v1.200)
 
 - The Narrative Helper has Summarize a Report and Combine Reports: paste one or several reports and get one summary in time order, in the third person, with somebody named for every action, the source reports, and a list of what was cut.

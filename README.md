@@ -15,9 +15,9 @@ An offline, browser-based case file manager that stores everything on your own e
 
 The app detects the browser and picks the mode by itself. The data format on the SSD is identical in both.
 
-## What's New in v1.201
+## What's New in v1.202
 
-- Rename files in Other Files and in Templates, so a subject's name doesn't show in lists such as Write Like. The AI no longer gets an example's file name.
+- Move several cases at once: tick them on a Mission's page or in General Files and send them to General Files, another Mission or a new one, then close the rest with the Mission in the same step.
 
 ## What CaseVault Does
 

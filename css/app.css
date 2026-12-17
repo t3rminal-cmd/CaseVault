@@ -5086,3 +5086,12 @@ html[data-side="labels"] #case-list .case-item[data-crumb]::before { content: at
 .nh-clash-pick { display: flex; flex-wrap: wrap; gap: .35rem; margin-top: .3rem; }
 .nh-panel summary { cursor: pointer; font-weight: 600; }
 @media (max-width: 900px) { .nh-rep-info { grid-template-columns: 1fr; } }
+
+/* ============ v1.202: Move or Close Cases ============ */
+.mv-dialog .bulk-row { grid-template-columns: auto minmax(6rem, auto) minmax(0, 1fr) auto; }
+.mv-dialog .bulk-row:has(input:checked) { background: var(--accent-soft); }
+.mv-dialog .bulk-row[hidden] { display: none; }
+.mv-dialog .bulk-top .spacer { flex: 1; }
+.mv-dest { margin-top: .7rem; }
+.mv-dest select { width: 100%; }
+.mv-rest { margin-top: .6rem; }
