@@ -217,6 +217,12 @@ It saves on its own as you type (and with the **Save** button) to `arrest.json` 
 
 The **Overview** screen (click **CaseVault** at the top left) shows counts by status, the next deadline for each active case, and recently updated cases.
 
+### What's new in v1.200
+
+- **Summarize a Report and Combine Reports.** Two new tabs in the Narrative Helper. Paste one report, or several, and get one summary in time order, in the third person, with somebody or something named for every action.
+- **Nothing disappears quietly.** Under the summary: where the reports disagree, what nobody is named for, and everything that was cut, each with **Put Back**.
+- **Write Like.** Choose one of your own documents for the tone, for example a signed warrant in Other Files.
+
 ### What's new in v1.199
 
 - **Other Files are go-bys.** The Word and PDF files you keep in **Other Files** (USPIS, DEA, INET, Training, Other and your own folders) now teach Draft with AI and can start a new report. Just put signed, approved or served documents there. They are read where they are.
@@ -231,11 +237,6 @@ The **Overview** screen (click **CaseVault** at the top left) shows counts by st
 - **The old case stays out.** A report started from a finished document has the old case's names, numbers and addresses marked `[CONFIRM: …]` to fill. An unusual name can slip through, and dates, amounts and facts stay, so go through all of it.
 - **Names are swapped out better for the AI.** A name recognized once in a document is now swapped for a placeholder everywhere in it.
 - The template editor and Edit in Word are gone. Export has one **Save as Template** in place of Save Template and Use as AI Example.
-
-### What's new in v1.197
-
-- **The Narrative Helper has its own window.** It opens over CaseVault instead of taking over the page, so you can keep working on cases while the AI writes. Drag it by its title bar, resize it from the corner, make it fill the screen, or minimize it to a small bar that says **Writing…** and then **Done**. **Close** hides it; your text stays until CaseVault is closed or the SSD is removed.
-- **Begin instead of Polish.** The button that starts the AI now says **Begin** (Polish is still one of the modes above it).
 
 ### Earlier versions
 
@@ -257,6 +258,25 @@ The **Reports** tab starts with the **Field Notes** in their own section (v1.33)
 **Tab indents** in the field notes and in every report, like in Word: **Tab** puts in an indent (with several lines selected, it indents each one) and **Shift+Tab** takes one off. Indents show in the Formatted view and become tab stops in the Word export. When an AI suggestion is showing in a report, Tab accepts it instead. To leave the box with the keyboard, press **Esc**, then **Tab**.
 
 ### Narrative Helper
+
+**Summaries of reports (v1.200).** The first two tabs:
+
+- **Summarize a Report:** paste one report. **Combine Reports:** paste each report in its own box (**Add Another** for more). The report number, writer and date are filled in when the text has them; check **Written By**, because "I" and "R/O" in that report become that name. A report written as "I" with no name in it gets yours, from My Profile.
+- **Length.** *Short* keeps evidence, money, buys, arrests, quotes and legal steps. *Standard* keeps everything that matters to the investigation. *Detailed* keeps routine steps too.
+- **Write Like** takes the tone of one of your templates or Other Files. Names CaseVault recognizes in it are swapped out first, and nothing in it is used as a fact.
+- **Name the source report** puts the report each sentence comes from at its end. It is on for several reports, off for one.
+
+Click **Begin**. The AI reads the reports a few paragraphs at a time and lists each action with the sentence it comes from. CaseVault takes out any whose sentence is not in the report, puts them in time order and makes the same action in two reports one. Then the AI writes it, and CaseVault checks every part: one that changes a number or name, leaves an action out or names nobody is written again, and after that taken from the list in plain words. This takes a few minutes for several reports. You can minimize the window meanwhile.
+
+**Under the summary**
+
+- **The reports disagree:** two reports give another time or amount for what looks like one event. Choose one, or **Two Events: Keep Both**, then Begin. Until then both stay in, marked `[CONFIRM: …]`.
+- `[CONFIRM: who]`: the report does not say who did it.
+- **What was cut:** every sentence that is not in the summary. Those with a fact in them come first. **Put Back** adds one at its date.
+
+Changing the length, the example or a choice only writes again; the reports are not read twice. **Check the summary against the reports before you use it:** the AI can still misread who did what.
+
+**Edit Text**, the third tab, is the helper as it was:
 
 The **Narrative Helper** tile on the home page (or Ctrl+K, *Narrative Helper*) polishes a narrative without opening a case (v1.186, side by side since v1.193). Since v1.197 it opens in **its own window** over CaseVault: drag it by its title bar, resize it from the corner, make it fill the screen, or minimize it to a small bar. It keeps working while you open cases and other pages; the bar says **Writing…**, then **Done**. **Close** hides it, and your text stays until CaseVault is closed or the SSD is removed:
 

@@ -60,9 +60,7 @@ test('a deleted file\'s text goes with it; quick report versions keep their own 
   Vault.close();
 });
 
-test('the version, and names still swapped before the AI reads a go-by', () => {
-  assert.match(read('js/vault.js'), /const APP_VERSION = '1\.199\.0'/);
-  assert.match(read('sw.js'), /const VERSION = '1\.199\.0'/);
+test('names still swapped before the AI reads a go-by', () => {
   assert.match(read('js/library-ui.js'), /CVPii\.redact\(x\.text, root\.CVPii\.scan\(x\.text, \{ known: termsFor\(ex\[x\.doc\]\.text\) \}\)\)/);
   assert.match(read('js/drafts/drafts-ui.js'), /\{ scrub: true \}/);
 });

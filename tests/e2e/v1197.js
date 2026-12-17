@@ -23,7 +23,7 @@ const ok = (c, m) => console.log(c ? 'PASS' : 'FAIL', m);
 
   // 1. The tile opens the window over the home page; the button says Begin.
   await p.click('.quick-actions .qa-tile:has-text("Narrative Helper")');
-  await p.waitForSelector('#nh-float:not([hidden]) .nh-page');
+  await p.waitForSelector('#nh-float:not([hidden]) .nh-page'); await p.click('.nh-tab[data-view="edit"]'); // v1.200: its own tab
   const first = await p.evaluate(() => ({ hash: location.hash, home: !!document.querySelector('#main .quick-actions'), go: document.querySelector('.nh-go').textContent.trim(), title: document.querySelector('#nh-float .chat-float-title').textContent.trim() }));
   ok(first.home && !/narrative/.test(first.hash), `over the home page: ${first.hash}`);
   ok(first.go === 'Begin', `the button says Begin: ${first.go}`);
