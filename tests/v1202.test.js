@@ -14,7 +14,10 @@ test('several cases are moved one after another, and a case in another Mission i
   assert.doesNotMatch(fn, /Promise\.all/);
 });
 
-test('the version is the same everywhere', () => {
-  assert.match(read('js/vault.js'), /APP_VERSION = '1\.202\.0'/);
-  assert.match(read('sw.js'), /VERSION = '1\.202\.0'/);
+test('the version is the same everywhere (1.202 or later)', () => {
+  const app = /APP_VERSION = '(\d+)\.(\d+)\.(\d+)'/.exec(read('js/vault.js'));
+  const sw = /VERSION = '(\d+)\.(\d+)\.(\d+)'/.exec(read('sw.js'));
+  assert.ok(app && sw);
+  assert.strictEqual(app.slice(1).join('.'), sw.slice(1).join('.'));
+  assert.ok(Number(app[1]) > 1 || Number(app[2]) >= 202, app[0]);
 });

@@ -4,6 +4,10 @@ What each earlier version of CaseVault added or changed, newest first. The main 
 
 The day-to-day "What's new" notes are in [WHATS-NEW.md](WHATS-NEW.md) (the latest few also in [docs/USING-CASEVAULT.md](../docs/USING-CASEVAULT.md)).
 
+## Features (v1.202)
+
+- Move several cases at once: tick them on a Mission's page or in General Files and send them to General Files, another Mission or a new one, then close the rest with the Mission in the same step.
+
 ## Features (v1.201)
 
 - Rename files in Other Files and in Templates, so a subject's name doesn't show in lists such as Write Like. The AI no longer gets an example's file name.

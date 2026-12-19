@@ -62,6 +62,11 @@
   --sec-general: #6b5a8e;
   --hero-1: #152a45;
   --hero-2: #26476f;
+  /* v1.203: the scheme's other colors, shared (dark mode has its own, easier to read on dark). */
+  --c-orange: #e8590c; --c-gold: #d4a017; --c-gold-strong: #b8860b; --c-slate: #6b7280; --c-slate-strong: #4b5563;
+  --bar-navy: #1e3a5f; --bar-slate: #4b5563; --bar-gray: #6b7280; --on-bar: #fff; --on-grp: #fff;
+  /* the Missions' colors (Sidebar Style: Color-Coded and Labeled Sections) */
+  --grp-1: #2f6fdf; --grp-2: #0f9d76; --grp-3: #c2410c; --grp-4: #7c3aed; --grp-5: #be185d; --grp-6: #0e7490; --grp-7: #a16207; --grp-8: #4d7c0f;
 }
 /* Dark: the same tokens, for the system setting and for the toggle. */
 @media (prefers-color-scheme: dark) {
@@ -76,6 +81,8 @@
     --st-open: #8fb3e0; --st-open-soft: rgba(143, 179, 224, .15); --st-pending: #e2b552; --st-pending-soft: rgba(226, 181, 82, .15);
     --st-closed: #ef8a86; --st-closed-soft: rgba(239, 138, 134, .15); --st-archived: #b1aa9d; --st-archived-soft: rgba(177, 170, 157, .14);
     --sec-mission: #8fb3e0; --sec-general: #b3a3d6; --hero-1: #16233a; --hero-2: #213a5c;
+    --c-orange: #ff8f57; --c-gold: #e2b552; --c-gold-strong: #e2b552; --c-slate: #9ca3af; --c-slate-strong: #aab2bf; --on-grp: #11161e;
+    --grp-1: #7aa7f5; --grp-2: #4fd1a5; --grp-3: #f08a5d; --grp-4: #a78bfa; --grp-5: #f472b6; --grp-6: #38bdf8; --grp-7: #e0b341; --grp-8: #9ccc65;
     color-scheme: dark;
   }
 }
@@ -90,6 +97,8 @@
   --st-open: #8fb3e0; --st-open-soft: rgba(143, 179, 224, .15); --st-pending: #e2b552; --st-pending-soft: rgba(226, 181, 82, .15);
   --st-closed: #ef8a86; --st-closed-soft: rgba(239, 138, 134, .15); --st-archived: #b1aa9d; --st-archived-soft: rgba(177, 170, 157, .14);
   --sec-mission: #8fb3e0; --sec-general: #b3a3d6; --hero-1: #16233a; --hero-2: #213a5c;
+  --c-orange: #ff8f57; --c-gold: #e2b552; --c-gold-strong: #e2b552; --c-slate: #9ca3af; --c-slate-strong: #aab2bf; --on-grp: #11161e;
+  --grp-1: #7aa7f5; --grp-2: #4fd1a5; --grp-3: #f08a5d; --grp-4: #a78bfa; --grp-5: #f472b6; --grp-6: #38bdf8; --grp-7: #e0b341; --grp-8: #9ccc65;
   color-scheme: dark;
 }
 

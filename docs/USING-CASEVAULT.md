@@ -218,6 +218,11 @@ It saves on its own as you type (and with the **Save** button) to `arrest.json` 
 
 The **Overview** screen (click **CaseVault** at the top left) shows counts by status, the next deadline for each active case, and recently updated cases.
 
+### What's new in v1.203
+
+- **A cleaner style sheet.** 483 style settings that never took effect (each was always overridden by a later rule for the same thing) and 122 rules left empty by them are gone. Before and after were compared screen by screen (home with each Sidebar Style, every case tab, Missions, General Files, Reference, Options, Rolodex, Calendar and the Narrative Helper, in light and dark, at two window widths): nothing moved or changed.
+- **Shared colors, easier to read in dark mode.** The deadline colors (Within 30 / 60 Days), the Missions' eight colors, the header bars of Labeled Sections and a few grays are now shared settings with a light and a dark version. Light mode looks exactly as before; in dark mode the orange, amber, gray text and Mission colors are lighter, so they stand out from the dark background.
+
 ### What's new in v1.202
 
 - **Move or Close Cases.** On an Operation's page, tick as many open cases as you want and send them to General Files, another Operation or a new one. **Then close the cases not ticked, and the Mission** finishes the rest in the same step: you choose how each case ended first.
@@ -228,12 +233,6 @@ The **Overview** screen (click **CaseVault** at the top left) shows counts by st
 
 - **Rename a file** in Other Files or in Settings → Templates (the pencil on its row), for example to take a subject's name out of the lists. What CaseVault knows about the file goes with it, and a scan is not read again.
 - **File names stay out of the AI.** An example's file name is no longer sent to the AI with its text.
-
-### What's new in v1.200
-
-- **Summarize a Report and Combine Reports.** Two new tabs in the Narrative Helper. Paste one report, or several, and get one summary in time order, in the third person, with somebody or something named for every action.
-- **Nothing disappears quietly.** Under the summary: where the reports disagree, what nobody is named for, and everything that was cut, each with **Put Back**.
-- **Write Like.** Choose one of your own documents for the tone, for example a signed warrant in Other Files.
 
 ### Earlier versions
 

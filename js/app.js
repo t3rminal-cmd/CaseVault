@@ -981,12 +981,13 @@
     // v1.195: each Mission its own color (Sidebar Style: Color-Coded), the same on every redraw.
     // (set through the style object: the page's CSP allows no style attribute)
     const item = h('li', { class: 'op-item' }, det);
-    if (op) item.style.setProperty('--grp', groupColor(op.id));
+    if (op) { item.style.setProperty('--grp', groupColor(op.id)); item.style.setProperty('--grp-on', 'var(--on-grp)'); } // v1.203: its tag's text color
     return item;
   }
   /* v1.195: the Sidebar Style picks how the list shows which folder a case is in: a Mission's color,
    * and the folder's name on each case (shown as a small tag in Labeled Sections). */
-  const GROUP_COLORS = ['#2f6fdf', '#0f9d76', '#c2410c', '#7c3aed', '#be185d', '#0e7490', '#a16207', '#4d7c0f'];
+  // v1.203: the eight colors are --grp-1 … --grp-8 in css/theme.css (lighter in dark mode).
+  const GROUP_COLORS = [1, 2, 3, 4, 5, 6, 7, 8].map((n) => `var(--grp-${n})`);
   /** A Mission's color: by its place among the Missions (by number), so each one differs from its neighbours. */
   function groupColor(id) {
     const ops = [...Vault.listOperations()].sort((a, b) => byFileNumber(a.number, b.number) || String(a.name || '').localeCompare(String(b.name || '')));
