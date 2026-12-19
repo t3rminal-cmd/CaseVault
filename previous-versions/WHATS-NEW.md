@@ -4,6 +4,12 @@ The day-to-day notes for each earlier version, newest first (moved here from [do
 
 Some notes describe things later versions changed or removed (the Quick Links bar, the sidebar's Closed and Archived area, "Vault" before it became Settings).
 
+## What's new in v1.200
+
+- **Summarize a Report and Combine Reports.** Two new tabs in the Narrative Helper. Paste one report, or several, and get one summary in time order, in the third person, with somebody or something named for every action.
+- **Nothing disappears quietly.** Under the summary: where the reports disagree, what nobody is named for, and everything that was cut, each with **Put Back**.
+- **Write Like.** Choose one of your own documents for the tone, for example a signed warrant in Other Files.
+
 ## What's new in v1.199
 
 - **Other Files are go-bys.** The Word and PDF files you keep in **Other Files** (USPIS, DEA, INET, Training, Other and your own folders) now teach Draft with AI and can start a new report. Just put signed, approved or served documents there. They are read where they are.

@@ -15,9 +15,9 @@ An offline, browser-based case file manager that stores everything on your own e
 
 The app detects the browser and picks the mode by itself. The data format on the SSD is identical in both.
 
-## What's New in v1.202
+## What's New in v1.203
 
-- Move several cases at once: tick them on a Mission's page or in General Files and send them to General Files, another Mission or a new one, then close the rest with the Mission in the same step.
+- Style clean-up: 483 unused style settings removed (nothing looks different); shared colors, easier to read in dark mode.
 
 ## What CaseVault Does
 
